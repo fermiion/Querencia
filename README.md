@@ -4,6 +4,8 @@ A place for everything left unsaid.
 
 An anonymous space to write reflections, share them publicly if desired, and respond with supportive reactions without popularity rankings.
 
+**Live website** · [querenciaspace.vercel.app](https://querenciaspace.vercel.app)
+
 ## Local development
 
 Install dependencies with `npm ci`, copy `.env.example` to `.env.local`, then run `npm run dev`. Open http://localhost:3000.
