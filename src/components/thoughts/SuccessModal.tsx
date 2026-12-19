@@ -1,8 +1,10 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import { useState } from "react";
 import Link from "next/link";
 import { Check, Copy, CheckCheck, KeyRound, ArrowRight, X } from "lucide-react";
+
+import { Modal } from "@/components/common/Modal";
 
 interface SuccessModalProps {
   isOpen: boolean;
@@ -21,33 +23,22 @@ export function SuccessModal({
 }: SuccessModalProps) {
   const [copied, setCopied] = useState(false);
 
-  // Close on Escape key press
-  useEffect(() => {
-    if (!isOpen) return;
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
-        onClose();
-      }
-    };
-    window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [isOpen, onClose]);
 
-  if (!isOpen) return null;
 
-  const handleCopy = () => {
-    navigator.clipboard.writeText(deletionToken);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2500);
+  const [copyFailed, setCopyFailed] = useState(false);
+
+  const handleCopy = async () => {
+    try {
+      await navigator.clipboard.writeText(deletionToken);
+      setCopied(true);
+      setCopyFailed(false);
+    } catch {
+      setCopyFailed(true);
+    }
   };
 
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="success-modal-title"
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/65 backdrop-blur-sm animate-in fade-in duration-200"
-    >
+    <Modal isOpen={isOpen} titleId="success-modal-title" onClose={onClose}>
       <div className="relative w-full max-w-lg rounded-2xl bg-bg-surface border border-border-strong shadow-2xl p-6 sm:p-8 text-text-primary space-y-6">
         {/* Subtle, accessible Top-Right Close Button */}
         <button
@@ -74,7 +65,7 @@ export function SuccessModal({
           <p className="text-sm text-text-secondary max-w-md mx-auto leading-relaxed">
             {isHeld
               ? "Because our safety guidelines flagged sensitive phrases, a moderator will discreetly review your thought before it appears publicly."
-              : "Thank you for trusting this quiet sanctuary. Your identity remains completely private."}
+              : "Thank you for trusting this space with your words. Your thought is now public."}
           </p>
         </div>
 
@@ -88,11 +79,12 @@ export function SuccessModal({
           <p className="text-xs text-text-muted leading-relaxed">
             Because you do not have an account, this random secret key is your{" "}
             <strong>only proof of ownership</strong>. We do not store this key (only its one-way hash).
-            Save it now if you ever want to delete your thought in the future.
+            Save it now if you ever want to delete your thought in the future. Use the{" "}<Link href="/remove" onClick={onClose} className="underline">remove your thought</Link>{" "}page, even if it is awaiting review.
           </p>
 
-          <div className="flex items-center gap-2">
-            <div className="flex-1 px-3 py-2.5 rounded-lg bg-input-bg border border-border-subtle font-mono text-xs text-text-primary select-all break-all">
+          {copyFailed && <p role="status">Select and copy the key manually.</p>}
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="min-w-0 flex-1 px-3 py-2.5 rounded-lg bg-input-bg border border-border-subtle font-mono text-xs text-text-primary select-all break-all">
               {deletionToken}
             </div>
 
@@ -136,6 +128,6 @@ export function SuccessModal({
           </Link>
         </div>
       </div>
-    </div>
+    </Modal>
   );
 }

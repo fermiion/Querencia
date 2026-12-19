@@ -2,12 +2,20 @@
  * UnSpoken Full-Stack Verification Test Suite
  */
 
-import { ThoughtService } from "../src/lib/services/thoughtService";
-import { evaluateThoughtSafety, TECHNICAL_SAFETY_CEILING } from "../src/lib/safety";
+import { thoughtPreview, mayDiscussSensitiveTopics, mayExpressPersonalDistress } from "../src/lib/readingComfort";
+import { randomBytes } from "node:crypto";
+import { readJsonObject, InvalidRequest, isThoughtCategory } from "../src/lib/requestValidation";
+import { draftMatches, readDraft, writeDraft, draftsEnabled, setDraftPreference } from "../src/lib/writingDraft";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { evaluateThoughtSafety, TECHNICAL_SAFETY_CEILING, checkRateLimit, requestRateIdentity } from "../src/lib/safety";
 import { normalizeText, computeContentHash, generateDeletionToken, verifyDeletionToken, hashDeletionToken } from "../src/lib/normalization";
 import { checkAdminPasscode, generateAdminToken, verifyAdminToken } from "../src/lib/adminAuth";
 
 async function runTests() {
+  const { ThoughtService } = await import("../src/lib/services/thoughtService");
+  const { consumeRequestBudget } = await import("../src/lib/requestRateLimit");
   console.log("=================================================");
   console.log("   UnSpoken Comprehensive Verification Suite     ");
   console.log("=================================================\n");
@@ -24,6 +32,23 @@ async function runTests() {
       failed++;
     }
   }
+
+  const productionEnv = process.env as Record<string, string | undefined>;
+  const previousNodeEnv = productionEnv.NODE_ENV;
+  productionEnv.NODE_ENV = "production";
+  let localStoreRejected = false;
+  try { await ThoughtService.getThoughts({}); } catch { localStoreRejected = true; }
+  assert(localStoreRejected, "Production mode refuses implicit local storage");
+  if (previousNodeEnv === undefined) delete productionEnv.NODE_ENV;
+  else productionEnv.NODE_ENV = previousNodeEnv;
+  const localBudgetKey = "local-budget-test";
+  assert(!(await consumeRequestBudget(localBudgetKey, 1, 60_000)).limited, "Local budget accepts a permitted request");
+  assert((await consumeRequestBudget(localBudgetKey, 1, 60_000)).limited, "Local budget enforces configured maximum");
+  process.env.RATE_LIMIT_SECRET = randomBytes(32).toString("hex");
+  let sharedRejected = false;
+  try { await consumeRequestBudget("shared-test", 1, 60_000); } catch { sharedRejected = true; }
+  assert(sharedRejected, "Shared budget fails closed if the database is absent");
+  delete process.env.RATE_LIMIT_SECRET;
 
   // 1. Normalization & Cryptography
   console.log("--- 1. Normalization & Cryptographic Hashes ---");
@@ -71,10 +96,44 @@ async function runTests() {
   const oversizedCheck = evaluateThoughtSafety(oversizedText);
   assert(!oversizedCheck.allowed && oversizedCheck.status === "blocked", "Texts exceeding the 100,000 char technical ceiling are gracefully caught with safety reason");
 
+  // Abuse protection and contextual screening regression checks.
+  assert(!evaluateThoughtSafety("abc123".repeat(10)).allowed, "Repeated short automated text is rejected");
+  assert(!evaluateThoughtSafety("\u200b".repeat(20)).allowed, "Invisible-only submissions are rejected");
+  assert(evaluateThoughtSafety("I feel soooooooo exhausted today but I am trying.").allowed, "Expressive repetition in meaningful writing is allowed");
+  assert(evaluateThoughtSafety("I feel suicidal and need to talk.").crisisDetected, "First-person distress triggers compassionate support");
+  const heldCrisis = evaluateThoughtSafety("I feel hopeless. My email is person@example.test");
+  assert(heldCrisis.status === "held" && Boolean(heldCrisis.crisisMessage), "Held reflections still receive crisis guidance");
+  assert(evaluateThoughtSafety("Resources: https://a.test https://b.test https://c.test https://d.test").status === "held", "Multiple links are held rather than silently published");
+  const key = "test-rate-" + Date.now();
+  assert(!checkRateLimit(key, 2).limited && !checkRateLimit(key, 2).limited, "Rate limiter permits requests within budget");
+  assert(checkRateLimit(key, 2).limited, "Rate limiter rejects requests above budget");
+  const oldHeader = process.env.TRUSTED_CLIENT_IP_HEADER;
+  delete process.env.TRUSTED_CLIENT_IP_HEADER;
+  const requestA = new Request("https://example.test", { headers: { "x-forwarded-for": "192.0.2.1" } });
+  const requestB = new Request("https://example.test", { headers: { "x-forwarded-for": "192.0.2.2" } });
+  assert(requestRateIdentity(requestA) === requestRateIdentity(requestB), "Untrusted forwarding headers cannot create different rate buckets");
+  process.env.TRUSTED_CLIENT_IP_HEADER = "x-forwarded-for";
+  assert(requestRateIdentity(requestA) !== requestRateIdentity(requestB), "Configured trusted single-IP header separates rate buckets");
+  if (oldHeader === undefined) delete process.env.TRUSTED_CLIENT_IP_HEADER;
+  else process.env.TRUSTED_CLIENT_IP_HEADER = oldHeader;
+
+  assert(!thoughtPreview("A short reflection.").truncated, "Short reflections remain intact");
+  const longPreview = thoughtPreview("A thoughtful sentence. ".repeat(100));
+  assert(longPreview.truncated && longPreview.content.length <= 900, "Long reflection preview is actually truncated");
+  assert(thoughtPreview("🙂".repeat(1000)).content === "🙂".repeat(900), "Preview preserves complete emoji code points");
+  assert(mayDiscussSensitiveTopics("I have struggled with suicidal thoughts."), "Sensitive reflections receive an optional reveal prompt");
+  assert(!mayDiscussSensitiveTopics("I miss my hometown."), "Ordinary reflections do not receive a warning");
+
+  assert(mayExpressPersonalDistress("I don't want to live anymore."), "Private draft can surface support before submission");
+  assert(mayExpressPersonalDistress("mujhe ab jeena nahi hai"), "Hinglish first-person distress receives guidance");
+  assert(evaluateThoughtSafety("मैं अब जीना नहीं चाहता").crisisDetected, "Hindi distress receives server-side guidance");
+  assert(evaluateThoughtSafety("tumhe mar jana chahiye").status === "blocked", "Direct harmful Hinglish encouragement is blocked");
+  assert(evaluateThoughtSafety("तुम्हें मर जाना चाहिए").status === "blocked", "Direct harmful Hindi encouragement is blocked");
+
   // 3. Thought Creation & Separate Authors Sharing Identical Words
   console.log("\n--- 3. Thought Creation & Multiple Authors with Identical Words ---");
   const sharedFeeling = `I miss how simple life used to be when we were children (${Date.now()})`;
-  
+
   // Author A submits
   const authorA = await ThoughtService.createThought({
     content: sharedFeeling,
@@ -132,15 +191,45 @@ async function runTests() {
 
   // 6. Admin operations
   console.log("\n--- 6. Admin Authentication & Queue ---");
-  assert(checkAdminPasscode("unspoken-admin-safe-2026"), "Admin passcode verifies");
+  delete process.env.ADMIN_SECRET_KEY;
+  assert(!checkAdminPasscode("unconfigured"), "Admin login fails closed without a secret");
+  const testSecret = randomBytes(32).toString("hex");
+  process.env.ADMIN_SECRET_KEY = testSecret;
+  assert(checkAdminPasscode(testSecret), "Configured admin passcode verifies");
   assert(!checkAdminPasscode("wrong-pass"), "Invalid admin passcode rejected");
 
   const adminToken = generateAdminToken();
   assert(verifyAdminToken(adminToken), "Admin session HMAC verifies");
 
+  assert(!verifyAdminToken(adminToken.replace(/^\d+/, "1000000000000")), "Modified session expiry is rejected");
+
   const queue = await ThoughtService.getModerationQueue();
   const reportedItem = queue.reports.find(r => r.thought_id === authorA.thought.id);
   assert(Boolean(reportedItem), "Reported thought appears in moderation queue");
+
+  // Regression tests: missing or non-public records are not mutable through public endpoints.
+  const held = await ThoughtService.createThought({ content: "An unpublished reflection.", status: "held" });
+  assert(!(await ThoughtService.addReaction(held.thought.id, "warmth")).success, "Held thoughts cannot receive public reactions");
+  assert(!(await ThoughtService.reportThought({ thoughtId: held.thought.id, category: "other" })).success, "Held thoughts cannot receive public reports");
+  const unknown = "00000000-0000-0000-0000-000000000000";
+  assert(!(await ThoughtService.reportThought({ thoughtId: unknown, category: "other" })).success, "Reports on missing thoughts are rejected");
+  assert(!(await ThoughtService.applyModerationAction({ thoughtId: unknown, decision: "removed" })).success, "Moderating a missing thought returns failure");
+  assert(!(await ThoughtService.resolveReport({ reportId: unknown, action: "dismiss" })).success, "Resolving a nonexistent report returns failure");
+  const heldQueue = (await ThoughtService.getModerationQueue()).heldThoughts.find(t => t.id === held.thought.id);
+  assert(Boolean(heldQueue) && !("deletion_token_hash" in heldQueue!), "Moderator queue omits deletion credentials");
+  assert(!(await ThoughtService.deleteByToken("unspoken-del-" + "0".repeat(32))).success, "Unknown deletion key cannot remove anything");
+  assert((await ThoughtService.deleteByToken(held.deletionToken)).success, "A held thought can be deleted using only the author key");
+  assert(!(await ThoughtService.deleteByToken(held.deletionToken)).success, "Deletion key cannot be used again after removal");
+  assert(evaluateThoughtSafety("My email is person@example.com").status === "held", "Obvious contact data is held for review");
+  assert(!isThoughtCategory("unknown"), "Unknown themes are rejected");
+  const validJson = await readJsonObject(new Request("https://example.test", { method: "POST", body: JSON.stringify({ content: "hello" }) }));
+  assert(validJson.content === "hello", "Valid JSON is accepted");
+  for (const [body, limit, status] of [["null", 100, 400], ["{", 100, 400], ['{"content":"hello"}', 5, 413]] as const) {
+    let valid = false;
+    try { await readJsonObject(new Request("https://example.test", { method: "POST", body }), limit); }
+    catch (error) { valid = error instanceof InvalidRequest && error.status === status; }
+    assert(valid, "Malformed or oversized request is rejected with HTTP " + status);
+  }
 
   // 7. Author Deletion
   console.log("\n--- 7. Cryptographic Author Deletion ---");
@@ -158,33 +247,18 @@ async function runTests() {
 
   // 8. Client Draft Lifecycle & Compassionate Messages
   console.log("\n--- 8. Draft Management & Compassionate Messages ---");
-  const draftKey = "unspoken_writing_draft_v1";
-  
+
   // Simulated storage
-  const mockStorage: Record<string, string> = {};
-  const saveDraft = (content: string, category: string) => {
-    if (content.trim().length === 0) {
-      delete mockStorage[draftKey];
-      return null;
-    }
-    const draft = { content, category, savedAt: Date.now() };
-    mockStorage[draftKey] = JSON.stringify(draft);
-    return draft;
+  const values = new Map<string, string>();
+  const storage = {
+    getItem: (key: string) => values.get(key) ?? null,
+    setItem: (key: string, value: string) => { values.set(key, value); },
+    removeItem: (key: string) => { values.delete(key); },
   };
-
-  const loadDraft = () => {
-    const raw = mockStorage[draftKey];
-    if (!raw) return null;
-    return JSON.parse(raw);
-  };
-
-  const clearDraft = () => {
-    delete mockStorage[draftKey];
-  };
-
-  // Test 8a: Whitespace drafts are never saved
-  saveDraft("    \n\n  \t  ", "unspoken");
-  assert(loadDraft() === null, "Whitespace-only drafts are not persisted to storage");
+  const saveDraft = (content: string, category: string) => writeDraft(storage, { content, category });
+  const loadDraft = () => readDraft(storage);
+  const clearDraft = () => saveDraft("", "unspoken");
+  assert(loadDraft() === null, "No draft exists before typing");
 
   // Test 8b: Meaningful draft is saved with formatting
   const draftContent = "First line of a heartfelt thought.\n\nSecond paragraph with space.";
@@ -199,18 +273,73 @@ async function runTests() {
   clearDraft();
   assert(loadDraft() === null, "Clear draft removes draft completely from storage");
 
+  assert(draftsEnabled(storage), "Draft saving defaults to enabled");
+  saveDraft("Private reflection", "hope");
+  setDraftPreference(storage, false);
+  assert(!draftsEnabled(storage) && loadDraft() === null, "Disabling draft saving removes previously stored text");
+  saveDraft("Stale tab should not save", "hope");
+  assert(loadDraft() === null, "Writer cannot recreate a draft while saving is disabled");
+  setDraftPreference(storage, true);
+  assert(draftsEnabled(storage), "Draft saving can be enabled again");
+
+  const previous = loadDraft();
+  saveDraft("Newer text", "hope");
+  assert(!draftMatches(storage, previous), "A stale empty editor detects newer writing");
+  const saved = loadDraft();
+  assert(draftMatches(storage, saved), "The current editor recognizes its saved draft");
+  saveDraft("Newer text", "life");
+  assert(!draftMatches(storage, saved), "Another tab's category change prevents stale clearing");
+  clearDraft();
+  assert(!draftMatches(storage, saved), "Cleared drafts are detected before stale edits");
+
   // Test 8e: Compassionate message validation
   const postClearMessage = "Thank you for giving your thoughts a place to land. You don't have to share them to let them matter.";
   assert(postClearMessage.includes("giving your thoughts a place to land") && postClearMessage.includes("don't have to share them"), "Post-clearing compassionate message is accurate and gentle");
+
+  // Exercise route handlers against the temporary store, including the public response.
+  const { NextRequest } = await import("next/server");
+  const feed = await import("../src/app/api/thoughts/route");
+  const remove = await import("../src/app/api/thoughts/remove/route");
+  const react = await import("../src/app/api/thoughts/[id]/react/route");
+  const url = "http://localhost/api/thoughts";
+  const post = (path: string, body: object) => new NextRequest(url + path, {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
+  });
+  const published = await feed.POST(post("", { content: "I saw the first snow today.", category: "hope" }));
+  const receipt = await published.json();
+  assert(published.status === 201 && receipt.status === "published", "API publishes a reflection");
+  const id = receipt.thought.id;
+  const list = async () => (await feed.GET(new NextRequest(url + "?category=hope"))).json();
+  const visible = await list();
+  assert(visible.thoughts.some((item: { id: string }) => item.id === id) &&
+    !JSON.stringify(visible).includes(receipt.deletionToken), "Feed shows the reflection without its removal key");
+  const reaction = await react.POST(post("/" + id + "/react", { reactionType: "warmth" }), { params: Promise.resolve({ id }) });
+  assert(reaction.ok, "API accepts a supportive reaction");
+  const removed = await remove.POST(post("/remove", { deletionToken: "  " + receipt.deletionToken + "  " }));
+  assert(removed.ok && !(await list()).thoughts.some((item: { id: string }) => item.id === id),
+    "A pasted key with extra spaces removes the reflection from the feed");
 
   console.log("\n=================================================");
   console.log(`   Verification Results: ${passed} Passed, ${failed} Failed`);
   console.log("=================================================\n");
 
-  if (failed > 0) process.exit(1);
+  if (failed > 0) process.exitCode = 1;
 }
 
-runTests().catch(err => {
-  console.error("Test error:", err);
-  process.exit(1);
-});
+const originalDirectory = process.cwd();
+const testDirectory = mkdtempSync(join(tmpdir(), "unspoken-test-"));
+delete process.env.NEXT_PUBLIC_SUPABASE_URL;
+delete process.env.SUPABASE_SERVICE_ROLE_KEY;
+delete process.env.RATE_LIMIT_SECRET;
+delete process.env.UNSPOKEN_ALLOW_LOCAL_STORE;
+process.chdir(testDirectory);
+
+runTests()
+  .catch((err) => {
+    console.error("Test error:", err);
+    process.exitCode = 1;
+  })
+  .finally(() => {
+    process.chdir(originalDirectory);
+    rmSync(testDirectory, { recursive: true, force: true });
+  });

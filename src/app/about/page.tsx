@@ -4,14 +4,7 @@ import { Footer } from "@/components/layout/Footer";
 import { Logo } from "@/components/common/Logo";
 import Link from "next/link";
 import {
-  Heart,
-  EyeOff,
-  ShieldCheck,
-  Feather,
-  Sparkles,
   ArrowRight,
-  HandHeart,
-  Lock,
 } from "lucide-react";
 
 export default function AboutPage() {
@@ -47,7 +40,7 @@ export default function AboutPage() {
     <div className="min-h-screen flex flex-col bg-bg-primary text-text-primary">
       <Navbar />
 
-      <main className="flex-1 max-w-4xl w-full mx-auto px-4 sm:px-6 py-12 sm:py-20 space-y-16">
+      <main id="main-content" tabIndex={-1} className="flex-1 max-w-[63rem] w-full mx-auto px-4 sm:px-6 py-12 sm:py-20 space-y-16">
         {/* Header */}
         <div className="text-center space-y-4">
           <Logo size="lg" className="mx-auto" />

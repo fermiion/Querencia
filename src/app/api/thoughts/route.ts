@@ -1,21 +1,20 @@
+import { consumeRequestBudget } from "@/lib/requestRateLimit";
+import { readJsonObject, InvalidRequest, isThoughtCategory } from "@/lib/requestValidation";
 import { NextRequest, NextResponse } from "next/server";
 import { ThoughtService } from "@/lib/services/thoughtService";
-import { evaluateThoughtSafety, checkRateLimit } from "@/lib/safety";
-import { computeContentHash } from "@/lib/normalization";
-
-// Memory cache to detect rapid automated bot flooding of identical text from the same IP
-const recentSubmissionsByIp = new Map<string, { hash: string; time: number }>();
+import { evaluateThoughtSafety, requestRateIdentity } from "@/lib/safety";
 
 export async function GET(request: NextRequest) {
   try {
     const { searchParams } = new URL(request.url);
-    const page = parseInt(searchParams.get("page") || "1", 10);
-    const limit = parseInt(searchParams.get("limit") || "12", 10);
+    const page = Number(searchParams.get("page") ?? "1");
+    const limit = Number(searchParams.get("limit") ?? "12");
     const category = searchParams.get("category") || "all";
 
+    if (!Number.isSafeInteger(page) || page < 1 || page > 10000 || !Number.isSafeInteger(limit) || limit < 1 || limit > 50 || (category !== "all" && !isThoughtCategory(category))) return NextResponse.json({ error: "Invalid feed parameters." }, { status: 400 });
     const result = await ThoughtService.getThoughts({ page, limit, category });
     return NextResponse.json(result);
-  } catch (err: any) {
+  } catch (err) {
     console.error("GET /api/thoughts error:", err);
     return NextResponse.json(
       { error: "Could not retrieve thoughts at this moment." },
@@ -27,22 +26,19 @@ export async function GET(request: NextRequest) {
 export async function POST(request: NextRequest) {
   try {
     // 1. Technical Abuse Prevention: Rate Limiting by IP
-    const ip =
-      request.headers.get("x-forwarded-for")?.split(",")[0] ||
-      request.headers.get("x-real-ip") ||
-      "anonymous-client";
+    const ip = requestRateIdentity(request);
 
-    const rateCheck = checkRateLimit(ip, 8, 60 * 1000);
+    const rateCheck = await consumeRequestBudget(`thought:${ip}`, 8, 60 * 1000);
     if (rateCheck.limited) {
       return NextResponse.json(
         {
           error: `Please take a breath. You may share another thought in ${rateCheck.retryAfterSeconds} seconds.`,
         },
-        { status: 429 }
+        { status: 429, headers: { "Retry-After": String(rateCheck.retryAfterSeconds ?? 60) } }
       );
     }
 
-    const body = await request.json();
+    const body = await readJsonObject(request, 650_000);
     const { content, category } = body;
 
     if (!content || typeof content !== "string") {
@@ -52,34 +48,9 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    if (category !== undefined && !isThoughtCategory(category)) return NextResponse.json({ error: "Invalid theme." }, { status: 400 });
     const trimmedContent = content.trim();
 
-    // 2. Anti-Flooding: Detect automated rapid repeated submissions of the exact same content from the same IP (< 5 seconds)
-    const contentHash = computeContentHash(trimmedContent);
-    const lastFromIp = recentSubmissionsByIp.get(ip);
-    const now = Date.now();
-
-    if (lastFromIp && lastFromIp.hash === contentHash && now - lastFromIp.time < 5000) {
-      return NextResponse.json(
-        {
-          error: "Your thought was already received a moment ago.",
-        },
-        { status: 429 }
-      );
-    }
-
-    recentSubmissionsByIp.set(ip, { hash: contentHash, time: now });
-
-    // Clean up cache periodically
-    if (recentSubmissionsByIp.size > 2000) {
-      for (const [key, value] of recentSubmissionsByIp.entries()) {
-        if (now - value.time > 60000) {
-          recentSubmissionsByIp.delete(key);
-        }
-      }
-    }
-
-    // 3. Safety & Moderation screening (Harassment, threats, self-harm encouragement vs genuine emotional pain)
     const safety = evaluateThoughtSafety(trimmedContent);
     if (!safety.allowed && safety.status === "blocked") {
       return NextResponse.json(
@@ -93,7 +64,7 @@ export async function POST(request: NextRequest) {
     const initialStatus = safety.status === "held" ? "held" : "published";
     const result = await ThoughtService.createThought({
       content: trimmedContent,
-      category: category || "unspoken",
+      category: isThoughtCategory(category) ? category : "unspoken",
       status: initialStatus,
     });
 
@@ -106,10 +77,11 @@ export async function POST(request: NextRequest) {
         crisisDetected: safety.crisisDetected,
         crisisMessage: safety.crisisMessage,
       },
-      { status: 201 }
+      { status: 201, headers: { "Cache-Control": "no-store" } }
     );
-  } catch (err: any) {
-    console.error("POST /api/thoughts error:", err);
+  } catch (err) {
+    if (err instanceof InvalidRequest) return NextResponse.json({ error: err.message }, { status: err.status });
+    console.error("Could not save thought.");
     return NextResponse.json(
       { error: "An unexpected error occurred while saving your thought." },
       { status: 500 }

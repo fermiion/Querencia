@@ -1,6 +1,8 @@
+import { consumeRequestBudget } from "@/lib/requestRateLimit";
+import { readJsonObject, InvalidRequest, isUuid } from "@/lib/requestValidation";
 import { NextRequest, NextResponse } from "next/server";
 import { ThoughtService } from "@/lib/services/thoughtService";
-import { checkRateLimit } from "@/lib/safety";
+import { requestRateIdentity } from "@/lib/safety";
 
 const VALID_CATEGORIES = [
   "harassment",
@@ -17,12 +19,10 @@ export async function POST(
 ) {
   try {
     const { id } = await params;
-    const ip =
-      request.headers.get("x-forwarded-for")?.split(",")[0] ||
-      request.headers.get("x-real-ip") ||
-      "anonymous-client";
+    if (!isUuid(id)) return NextResponse.json({ error: "Invalid thought ID." }, { status: 400 });
+    const ip = requestRateIdentity(request);
 
-    const rateCheck = checkRateLimit(`report-${ip}`, 5, 60 * 1000);
+    const rateCheck = await consumeRequestBudget(`report-${ip}`, 5, 60 * 1000);
     if (rateCheck.limited) {
       return NextResponse.json(
         { error: "Too many reports submitted. Please wait a moment." },
@@ -30,9 +30,9 @@ export async function POST(
       );
     }
 
-    const { category, description } = await request.json();
+    const { category, description } = await readJsonObject(request);
 
-    if (!category || !VALID_CATEGORIES.includes(category)) {
+    if (typeof category !== "string" || !VALID_CATEGORIES.includes(category)) {
       return NextResponse.json(
         { error: "Please select a valid report reason." },
         { status: 400 }
@@ -45,12 +45,14 @@ export async function POST(
       description: typeof description === "string" ? description.slice(0, 1000) : undefined,
     });
 
+    if (!result.success) return NextResponse.json({ error: "Thought not found." }, { status: 404 });
     return NextResponse.json({
       success: true,
       message: "Thank you for looking out for our community. This submission will be reviewed discreetly.",
       reportId: result.reportId,
     });
-  } catch (err: any) {
+  } catch (err) {
+    if (err instanceof InvalidRequest) return NextResponse.json({ error: err.message }, { status: err.status });
     console.error("Report error:", err);
     return NextResponse.json(
       { error: "Failed to submit report." },

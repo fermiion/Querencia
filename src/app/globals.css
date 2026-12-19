@@ -8,11 +8,11 @@
   --bg-subtle: #1E1C1A;
   --text-primary: #E9D9C9;
   --text-secondary: #B6A89A;
-  --text-muted: #8F8479;
+  --text-muted: #A09487;
   --terracotta: #B77D5F;
   --terracotta-hover: #C88D6F;
   --terracotta-muted: rgba(183, 125, 95, 0.16);
-  --sage: #89917D;
+  --sage: #A1AB95;
   --sage-muted: rgba(137, 145, 125, 0.16);
   --border-subtle: #2F2C29;
   --border-strong: #3F3B36;
@@ -30,11 +30,11 @@
   --bg-subtle: #EFE4D4;
   --text-primary: #342B26;
   --text-secondary: #746657;
-  --text-muted: #948677;
-  --terracotta: #B9785B;
-  --terracotta-hover: #A8694C;
+  --text-muted: #5E5144;
+  --terracotta: #8A4E38;
+  --terracotta-hover: #753E2C;
   --terracotta-muted: rgba(185, 120, 91, 0.14);
-  --sage: #858D76;
+  --sage: #4F6048;
   --sage-muted: rgba(133, 141, 118, 0.14);
   --border-subtle: #DACDBB;
   --border-strong: #C8B9A5;
@@ -52,11 +52,11 @@
   --bg-subtle: #1E1C1A;
   --text-primary: #E9D9C9;
   --text-secondary: #B6A89A;
-  --text-muted: #8F8479;
+  --text-muted: #A09487;
   --terracotta: #B77D5F;
   --terracotta-hover: #C88D6F;
   --terracotta-muted: rgba(183, 125, 95, 0.16);
-  --sage: #89917D;
+  --sage: #A1AB95;
   --sage-muted: rgba(137, 145, 125, 0.16);
   --border-subtle: #2F2C29;
   --border-strong: #3F3B36;
@@ -116,6 +116,17 @@ body {
   line-height: 1.6;
 }
 
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+}
+
+:focus-visible {
+  outline: 2px solid var(--terracotta);
+  outline-offset: 3px;
+}
+
 /* Custom scrollbar for quiet sanctuary aesthetic */
 ::-webkit-scrollbar {
   width: 8px;
@@ -133,4 +144,30 @@ body {
 
 ::-webkit-scrollbar-thumb:hover {
   background: var(--terracotta);
+}
+
+
+.skip-link {
+  position: fixed;
+  z-index: 100;
+  top: 0.75rem;
+  left: 0.75rem;
+  padding: 0.65rem 1rem;
+  background: var(--bg-elevated);
+  color: var(--text-primary);
+  border: 1px solid var(--terracotta);
+  border-radius: 0.75rem;
+  transform: translateY(-160%);
+}
+.skip-link:focus { transform: translateY(0); }
+#main-content { scroll-margin-top: 5rem; }
+[data-theme="light"] .text-red-400 { color: #a12525; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }

@@ -1,5 +1,6 @@
 "use client";
 
+import { Modal } from "@/components/common/Modal";
 import React, { useState } from "react";
 import { AlertCircle, X, Check, Loader2, Flag } from "lucide-react";
 
@@ -50,20 +51,15 @@ export function ReportModal({ thoughtId, isOpen, onClose }: ReportModalProps) {
         setSubmitted(false);
         setDescription("");
       }, 2000);
-    } catch (err: any) {
-      setError(err.message || "An unexpected error occurred.");
+    } catch (err) {
+      setError((err instanceof Error ? err.message : null) || "An unexpected error occurred.");
     } finally {
       setSubmitting(false);
     }
   };
 
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="report-modal-title"
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-150"
-    >
+    <Modal isOpen={isOpen} titleId="report-modal-title" onClose={onClose}>
       <div className="relative w-full max-w-md rounded-2xl bg-bg-surface border border-border-strong shadow-2xl p-6 text-text-primary">
         <button
           type="button"
@@ -79,11 +75,11 @@ export function ReportModal({ thoughtId, isOpen, onClose }: ReportModalProps) {
             <div className="w-12 h-12 mx-auto rounded-full bg-sage-muted text-sage flex items-center justify-center">
               <Check className="w-6 h-6" />
             </div>
-            <h3 className="text-lg font-serif font-medium text-text-primary">
+            <h3 id="report-modal-title" className="text-lg font-serif font-medium text-text-primary">
               Report Submitted Discreetly
             </h3>
             <p className="text-sm text-text-secondary">
-              Thank you for keeping UnSpoken a safe and compassionate space. Our team will review this shortly.
+              Thank you for keeping UnSpoken a safe and compassionate space. Your report is in the moderation queue.
             </p>
           </div>
         ) : (
@@ -96,7 +92,7 @@ export function ReportModal({ thoughtId, isOpen, onClose }: ReportModalProps) {
             </div>
 
             <p className="text-xs text-text-secondary leading-relaxed">
-              We take safety seriously. Your report is completely confidential and the author will never know who reported it.
+              Reports are sent to moderators. Leave out names and contact details.
             </p>
 
             {error && (
@@ -135,10 +131,11 @@ export function ReportModal({ thoughtId, isOpen, onClose }: ReportModalProps) {
             </div>
 
             <div className="space-y-1.5">
-              <label className="text-xs font-semibold uppercase tracking-wider text-text-secondary">
+              <label htmlFor="report-description" className="text-xs font-semibold uppercase tracking-wider text-text-secondary">
                 Additional context (optional)
               </label>
               <textarea
+                id="report-description"
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
                 maxLength={500}
@@ -168,6 +165,6 @@ export function ReportModal({ thoughtId, isOpen, onClose }: ReportModalProps) {
           </form>
         )}
       </div>
-    </div>
+    </Modal>
   );
 }

@@ -15,9 +15,9 @@ const ThemeContext = createContext<ThemeContextType | undefined>(undefined);
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
   // Always default to 'dark' for first-time visitors
   const [theme, setThemeState] = useState<Theme>("dark");
-  const [mounted, setMounted] = useState(false);
 
   useEffect(() => {
+    const frame = requestAnimationFrame(() => {
     try {
       const storedTheme = localStorage.getItem("unspoken_theme") as Theme | null;
       if (storedTheme === "light" || storedTheme === "dark") {
@@ -38,7 +38,8 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     } catch {
       // LocalStorage access may fail in private mode
     }
-    setMounted(true);
+    });
+    return () => cancelAnimationFrame(frame);
   }, []);
 
   const setTheme = (newTheme: Theme) => {

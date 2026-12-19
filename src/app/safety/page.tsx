@@ -3,8 +3,6 @@ import { Navbar } from "@/components/layout/Navbar";
 import { Footer } from "@/components/layout/Footer";
 import {
   PhoneCall,
-  Shield,
-  HeartHandshake,
   AlertCircle,
   ExternalLink,
   LifeBuoy,
@@ -76,7 +74,7 @@ export default function SafetyPage() {
     <div className="min-h-screen flex flex-col bg-bg-primary text-text-primary">
       <Navbar />
 
-      <main className="flex-1 max-w-4xl w-full mx-auto px-4 sm:px-6 py-12 sm:py-20 space-y-14">
+      <main id="main-content" tabIndex={-1} className="flex-1 max-w-[63rem] w-full mx-auto px-4 sm:px-6 py-12 sm:py-20 space-y-14">
         {/* Header */}
         <div className="text-center space-y-3">
           <div className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-terracotta-muted/50 border border-terracotta/20 text-xs font-semibold uppercase tracking-wider text-terracotta">

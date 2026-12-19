@@ -2,29 +2,17 @@
 
 import React from "react";
 import Link from "next/link";
+import { openWritingArea } from "@/lib/writingNavigation";
 import { usePathname } from "next/navigation";
 import { Logo } from "@/components/common/Logo";
-import { ShieldCheck, HeartHandshake, EyeOff, ExternalLink, Feather } from "lucide-react";
+import { ShieldCheck, HeartHandshake, EyeOff, Feather } from "lucide-react";
 
 export function Footer() {
   const pathname = usePathname();
 
-  const handleWriteClick = (e: React.MouseEvent<HTMLAnchorElement>) => {
-    if (pathname === "/") {
-      e.preventDefault();
-      const el = document.getElementById("writing-area");
-      if (el) {
-        el.scrollIntoView({ behavior: "smooth", block: "start" });
-        setTimeout(() => {
-          const textarea = el.querySelector("textarea");
-          if (textarea) textarea.focus();
-        }, 400);
-      }
-    }
-  };
   return (
     <footer className="mt-auto border-t border-border-subtle bg-bg-surface/50 text-text-secondary transition-colors duration-200">
-      <div className="max-w-6xl mx-auto px-4 sm:px-6 py-14 sm:py-20">
+      <div className="max-w-[63rem] mx-auto px-4 sm:px-6 py-14 sm:py-20">
         <div className="grid grid-cols-1 md:grid-cols-4 gap-10 md:gap-12">
           {/* Brand & Philosophy Column */}
           <div className="md:col-span-2 space-y-4">
@@ -39,13 +27,13 @@ export function Footer() {
 
             <div className="flex flex-wrap items-center gap-4 pt-2 text-xs text-text-muted">
               <span className="inline-flex items-center gap-1.5">
-                <EyeOff className="w-3.5 h-3.5 text-sage" /> Total Anonymity
+                <EyeOff className="w-3.5 h-3.5 text-sage" /> No Public Profile
               </span>
               <span className="inline-flex items-center gap-1.5">
                 <HeartHandshake className="w-3.5 h-3.5 text-terracotta" /> Compassionate Space
               </span>
               <span className="inline-flex items-center gap-1.5">
-                <ShieldCheck className="w-3.5 h-3.5 text-sage" /> Zero Ads &amp; Tracking
+                <ShieldCheck className="w-3.5 h-3.5 text-sage" /> No Advertising
               </span>
             </div>
           </div>
@@ -74,8 +62,9 @@ export function Footer() {
               </li>
               <li>
                 <Link
-                  href={pathname === "/" ? "#writing-area" : "/#writing-area"}
-                  onClick={handleWriteClick}
+                  href={pathname === "/" ? "#writing-area" : "/write#writing-area"}
+                  onClick={openWritingArea}
+
                   className="hover:text-text-primary transition-colors duration-150 flex items-center gap-1.5"
                 >
                   <Feather className="w-3.5 h-3.5 text-terracotta" />
@@ -124,6 +113,7 @@ export function Footer() {
                   Privacy Policy &amp; Data Ethics
                 </Link>
               </li>
+              <li><Link href="/remove" className="hover:text-text-primary transition-colors">Remove your thought</Link></li>
               <li>
                 <Link
                   href="/admin"

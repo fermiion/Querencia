@@ -1,7 +1,9 @@
 "use client";
 
-import React, { useEffect, useRef } from "react";
+
 import { Heart, X } from "lucide-react";
+
+import { Modal } from "@/components/common/Modal";
 
 interface ClearDraftModalProps {
   isOpen: boolean;
@@ -14,40 +16,10 @@ export function ClearDraftModal({
   onClose,
   onConfirmClear,
 }: ClearDraftModalProps) {
-  const keepButtonRef = useRef<HTMLButtonElement>(null);
 
-  // Keyboard accessibility: Escape to close and autofocus safe action
-  useEffect(() => {
-    if (!isOpen) return;
-
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
-        onClose();
-      }
-    };
-
-    window.addEventListener("keydown", handleKeyDown);
-    // Focus safe "Keep my writing" button
-    const timer = setTimeout(() => {
-      keepButtonRef.current?.focus();
-    }, 50);
-
-    return () => {
-      window.removeEventListener("keydown", handleKeyDown);
-      clearTimeout(timer);
-    };
-  }, [isOpen, onClose]);
-
-  if (!isOpen) return null;
 
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="clear-draft-title"
-      aria-describedby="clear-draft-description"
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/65 backdrop-blur-sm animate-in fade-in duration-150"
-    >
+    <Modal isOpen={isOpen} titleId="clear-draft-title" onClose={onClose} descriptionId="clear-draft-description">
       <div className="relative w-full max-w-lg rounded-3xl bg-bg-surface border border-border-strong shadow-2xl p-7 sm:p-9 text-text-primary space-y-6">
         {/* Subtle Close Button */}
         <button
@@ -100,7 +72,7 @@ export function ClearDraftModal({
           </button>
 
           <button
-            ref={keepButtonRef}
+            autoFocus
             type="button"
             onClick={onClose}
             className="w-full sm:w-auto px-6 py-2.5 rounded-xl text-xs sm:text-sm font-semibold tracking-wide bg-terracotta text-bg-primary hover:bg-terracotta-hover transition-all duration-150 shadow-sm active:scale-[0.98] cursor-pointer"
@@ -109,6 +81,6 @@ export function ClearDraftModal({
           </button>
         </div>
       </div>
-    </div>
+    </Modal>
   );
 }

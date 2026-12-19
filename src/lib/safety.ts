@@ -1,3 +1,7 @@
+import { createHmac, randomBytes } from "node:crypto";
+import { isIP } from "node:net";
+import { mayExpressPersonalDistress } from "./readingComfort";
+
 /**
  * Safety and Multi-layered Content Moderation Engine
  * 
@@ -16,9 +20,11 @@ export interface ModerationResult {
 
 // Patterns that actively encourage harm to others or self (strictly blocked)
 const HARMFUL_ENCOURAGEMENT_PATTERNS = [
-  /\b(kill\s+yourself|commit\s+suicide|kys|go\s+die|hang\s+yourself)\b/i,
+  /(?:तुम्हें मर जाना चाहिए|खुदकुशी कर लो|आत्महत्या कर लो)/u,
+  /\b(?:tumhe mar jana chahiye|khudkushi kar lo|aatmahatya kar lo)\b/i,
+  /\b(kill\s+yourself|kys|go\s+die|hang\s+yourself)\b/i,
   /\b(you\s+should\s+die|you\s+deserve\s+to\s+die|drink\s+bleach)\b/i,
-  /\b(cut\s+yourself|end\s+your\s+life)\b/i,
+  /\b(cut\s+yourself|end\s+your\s+life|you\s+should\s+(?:not\s+continue\s+your\s+life|commit\s+suicide))\b/i,
 ];
 
 // Targeted threats and violence towards others (strictly blocked)
@@ -38,19 +44,21 @@ const PERSONAL_CRISIS_PATTERNS = [
   /\b(tired\s+of\s+living|no\s+reason\s+to\s+live|hopeless|cannot\s+go\s+on)\b/i,
   /\b(hurting\s+myself|self\s*harm|overdose|nobody\s+cares\s+if\s+i\s+die)\b/i,
   /\b(heavy\s+burden|lost\s+everything|can't\s+take\s+the\s+pain)\b/i,
+  /\b(commit\s+suicide|kill\s+myself|end\s+my\s+life|suicidal)\b/i,
 ];
 
 // Spam / Gibberish detection
 function isGibberishOrRepetition(text: string): boolean {
-  // Check if text is repetitive characters like "aaaaaa" or "asdfasdfasdf"
-  const repeatedChar = /(.)\1{12,}/;
-  if (repeatedChar.test(text)) return true;
+  // Restrict repetition checks to the complete text, so long emotional writing
+  // containing an expressive repeated character is not rejected.
+  const compact = text.replace(/\s/g, "");
+  if (!/[\p{L}\p{N}\p{Extended_Pictographic}]/u.test(compact)) return true;
+  if (compact.length >= 16 && /^(.)\1{15,}$/u.test(compact)) return true;
+  if (!/\s/.test(text) && compact.length >= 32 &&
+      /^(.{1,12})\1{7,}$/u.test(compact)) return true;
 
-  // Check character variety for texts longer than 40 chars
-  if (text.length > 40) {
-    const uniqueChars = new Set(text.toLowerCase().replace(/\s/g, "")).size;
-    if (uniqueChars < 4) return true;
-  }
+  // Mostly invisible characters or punctuation are not meaningful posts.
+  if (compact.length > 40 && new Set(compact.toLowerCase()).size < 4) return true;
 
   return false;
 }
@@ -63,6 +71,8 @@ export const TECHNICAL_SAFETY_CEILING = 100000;
  */
 export function evaluateThoughtSafety(content: string): ModerationResult {
   const trimmed = content.trim();
+  const screened = trimmed.normalize("NFKC").replace(/[\u200B-\u200D\uFEFF]/g, "")
+    .replace(/[‘’]/g, "'");
 
   // Layer 1: Basic validation
   if (!trimmed || trimmed.length < 3) {
@@ -84,7 +94,7 @@ export function evaluateThoughtSafety(content: string): ModerationResult {
     };
   }
 
-  if (isGibberishOrRepetition(trimmed)) {
+  if (isGibberishOrRepetition(screened)) {
     return {
       allowed: false,
       status: "blocked",
@@ -95,7 +105,7 @@ export function evaluateThoughtSafety(content: string): ModerationResult {
 
   // Layer 2: Harmful encouragement & threats (blocked)
   for (const pattern of HARMFUL_ENCOURAGEMENT_PATTERNS) {
-    if (pattern.test(trimmed)) {
+    if (pattern.test(screened)) {
       return {
         allowed: false,
         status: "blocked",
@@ -106,7 +116,7 @@ export function evaluateThoughtSafety(content: string): ModerationResult {
   }
 
   for (const pattern of VIOLENT_THREAT_PATTERNS) {
-    if (pattern.test(trimmed)) {
+    if (pattern.test(screened)) {
       return {
         allowed: false,
         status: "blocked",
@@ -116,28 +126,33 @@ export function evaluateThoughtSafety(content: string): ModerationResult {
     }
   }
 
+  const crisisDetected = mayExpressPersonalDistress(screened) || PERSONAL_CRISIS_PATTERNS.some((pattern) => pattern.test(screened));
+  const crisisMessage = crisisDetected
+    ? "We hear your pain, and you don't have to carry this alone. Confidential support is available if you need it."
+    : undefined;
+
+  // Multiple external links may be advertising. Hold for review rather than
+  // rejecting legitimate resources or personal writing.
+  if ((screened.match(/(?:https?:\/\/|www\.)[^\s]+/gi) || []).length >= 4) {
+    return { allowed: true, status: "held", crisisDetected, crisisMessage, reason: "This reflection contains several links and needs review." };
+  }
+
+  // Hold obvious contact details for review (not a comprehensive PII detector).
+  if (/\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/i.test(screened) ||
+      /(?:\+91[ -]?)?\b[6-9]\d{9}\b/.test(screened)) {
+    return { allowed: true, status: "held", crisisDetected, crisisMessage, reason: "This reflection may contain private contact details and needs review." };
+  }
+
   // Layer 3: Hate speech (held for moderator review)
   for (const pattern of HATE_SPEECH_PATTERNS) {
-    if (pattern.test(trimmed)) {
+    if (pattern.test(screened)) {
       return {
         allowed: true,
         status: "held",
-        crisisDetected: false,
+        crisisDetected,
+        crisisMessage,
         reason: "This submission was flagged for review by our moderation team.",
       };
-    }
-  }
-
-  // Layer 4: Compassionate Crisis Screening
-  let crisisDetected = false;
-  let crisisMessage: string | undefined = undefined;
-
-  for (const pattern of PERSONAL_CRISIS_PATTERNS) {
-    if (pattern.test(trimmed)) {
-      crisisDetected = true;
-      crisisMessage =
-        "We hear your pain, and you don't have to carry this alone. Please know there are people ready to listen with kindness. If you need immediate support, confidential helplines are available.";
-      break;
     }
   }
 
@@ -150,12 +165,24 @@ export function evaluateThoughtSafety(content: string): ModerationResult {
   };
 }
 
-// In-memory sliding window rate limiter for submissions
+// Per-process abuse protection. For multiple server instances, use a shared
+// rate limiter at the trusted deployment edge.
 interface RateLimitRecord {
   timestamps: number[];
+  expiresAt: number;
 }
-
 const rateLimitMap = new Map<string, RateLimitRecord>();
+const rateSecret = randomBytes(32);
+const MAX_RATE_KEYS = 10_000;
+let nextCleanup = 0;
+
+/** Use only validated IPs from a header overwritten by a trusted proxy. */
+export function requestRateIdentity(request: Request): string {
+  const header = process.env.TRUSTED_CLIENT_IP_HEADER;
+  const raw = header ? request.headers.get(header)?.trim() : undefined;
+  const ip = raw && isIP(raw) ? raw : "unknown";
+  return createHmac("sha256", process.env.RATE_LIMIT_SECRET || rateSecret).update(ip).digest("hex");
+}
 
 export function checkRateLimit(
   identifier: string,
@@ -163,28 +190,21 @@ export function checkRateLimit(
   windowMs = 60 * 1000
 ): { limited: boolean; retryAfterSeconds?: number } {
   const now = Date.now();
-  const record = rateLimitMap.get(identifier) || { timestamps: [] };
-
-  // Filter out timestamps outside the window
-  record.timestamps = record.timestamps.filter((ts) => now - ts < windowMs);
-
-  if (record.timestamps.length >= maxRequests) {
-    const oldest = record.timestamps[0];
-    const retryAfterSeconds = Math.ceil((oldest + windowMs - now) / 1000);
-    return { limited: true, retryAfterSeconds };
-  }
-
-  record.timestamps.push(now);
-  rateLimitMap.set(identifier, record);
-
-  // Periodic cleanup if map grows large
-  if (rateLimitMap.size > 1000) {
-    for (const [key, val] of rateLimitMap.entries()) {
-      if (val.timestamps.every((ts) => now - ts >= windowMs)) {
-        rateLimitMap.delete(key);
-      }
+  if (now >= nextCleanup) {
+    for (const [key, record] of rateLimitMap) {
+      if (record.expiresAt <= now) rateLimitMap.delete(key);
     }
+    nextCleanup = now + 30_000;
   }
-
+  const existing = rateLimitMap.get(identifier);
+  if (!existing && rateLimitMap.size >= MAX_RATE_KEYS) {
+    return { limited: true, retryAfterSeconds: 60 };
+  }
+  const timestamps = (existing?.timestamps || []).filter((ts) => now - ts < windowMs);
+  if (timestamps.length >= maxRequests) {
+    return { limited: true, retryAfterSeconds: Math.max(1, Math.ceil((timestamps[0] + windowMs - now) / 1000)) };
+  }
+  timestamps.push(now);
+  rateLimitMap.set(identifier, { timestamps, expiresAt: now + windowMs });
   return { limited: false };
 }

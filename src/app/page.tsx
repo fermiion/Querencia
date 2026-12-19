@@ -1,7 +1,8 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { openWritingArea } from "@/lib/writingNavigation";
 import { Navbar } from "@/components/layout/Navbar";
 import { Footer } from "@/components/layout/Footer";
 import { WritingEditor } from "@/components/thoughts/WritingEditor";
@@ -20,70 +21,47 @@ import {
   HeartHandshake,
   Lock,
   MessageSquareOff,
-  CheckCircle,
 } from "lucide-react";
 
 export default function HomePage() {
   const [recentThoughts, setRecentThoughts] = useState<PublicThought[]>([]);
   const [loading, setLoading] = useState(true);
+  const [feedError, setFeedError] = useState(false);
 
+  const pendingFeed = useRef<AbortController | null>(null);
   const fetchRecentThoughts = async () => {
+    pendingFeed.current?.abort();
+    const controller = new AbortController();
+    pendingFeed.current = controller;
     try {
-      const res = await fetch("/api/thoughts?limit=4");
-      if (res.ok) {
-        const data = await res.json();
-        setRecentThoughts(data.thoughts || []);
-      }
+      setFeedError(false);
+      const res = await fetch("/api/thoughts?limit=4", { cache: "no-store", signal: controller.signal });
+      if (!res.ok) throw new Error("Could not load reflections.");
+      const data = await res.json();
+      if (!controller.signal.aborted) setRecentThoughts(data.thoughts || []);
     } catch (err) {
+      if (controller.signal.aborted) return;
+      setFeedError(true);
       console.error("Failed to fetch recent thoughts:", err);
     } finally {
-      setLoading(false);
+      if (!controller.signal.aborted) setLoading(false);
     }
   };
 
   useEffect(() => {
-    fetchRecentThoughts();
-
-    // Check if user arrived via #writing-area hash from another page or footer
-    const handleHashScroll = () => {
-      if (typeof window !== "undefined" && window.location.hash === "#writing-area") {
-        setTimeout(() => {
-          const el = document.getElementById("writing-area");
-          if (el) {
-            el.scrollIntoView({ behavior: "smooth", block: "start" });
-            const textarea = el.querySelector("textarea");
-            if (textarea) textarea.focus();
-          }
-        }, 200);
-      }
-    };
-
-    handleHashScroll();
-    window.addEventListener("hashchange", handleHashScroll);
-    return () => window.removeEventListener("hashchange", handleHashScroll);
+    const frame = requestAnimationFrame(() => void fetchRecentThoughts());
+    return () => { cancelAnimationFrame(frame); pendingFeed.current?.abort(); };
   }, []);
 
   const handleDeletedThought = (id: string) => {
     setRecentThoughts((prev) => prev.filter((t) => t.id !== id));
   };
 
-  const scrollToWriting = (e?: React.MouseEvent) => {
-    if (e) e.preventDefault();
-    const el = document.getElementById("writing-area");
-    if (el) {
-      el.scrollIntoView({ behavior: "smooth", block: "start" });
-      setTimeout(() => {
-        const textarea = el.querySelector("textarea");
-        if (textarea) textarea.focus();
-      }, 400);
-    }
-  };
-
   return (
     <div className="min-h-screen flex flex-col bg-bg-primary text-text-primary">
       <Navbar />
 
-      <main className="flex-1">
+      <main id="main-content" tabIndex={-1} className="flex-1">
         {/* 1. HERO SECTION */}
         <section className="relative overflow-hidden py-16 sm:py-24 px-4 sm:px-6 border-b border-border-subtle/70">
           {/* Subtle Ambient Glow */}
@@ -96,7 +74,7 @@ export default function HomePage() {
             {/* Privacy indicator badge */}
             <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-bg-surface border border-border-subtle text-xs text-text-secondary shadow-xs">
               <EyeOff className="w-3.5 h-3.5 text-sage" />
-              <span>Your identity stays hidden from other visitors.</span>
+              <span>Write without an account or public profile.</span>
             </div>
 
             {/* Main Heading in Lora serif */}
@@ -106,15 +84,14 @@ export default function HomePage() {
 
             {/* Supporting Text in DM Sans */}
             <p className="max-w-2xl mx-auto text-base sm:text-lg text-text-secondary font-normal leading-relaxed">
-              You don&apos;t have to explain everything. Just start writing. Nobody needs to
-              know who you are.
+              You don&apos;t have to explain everything. Just start writing. You can keep your words to yourself or share when you feel ready.
             </p>
 
             {/* Primary & Secondary Action Buttons */}
             <div className="pt-3 flex flex-col sm:flex-row items-center justify-center gap-3.5">
               <a
                 href="#writing-area"
-                onClick={scrollToWriting}
+                onClick={openWritingArea}
                 className="w-full sm:w-auto inline-flex items-center justify-center gap-2.5 px-7 py-3.5 rounded-xl text-sm font-semibold tracking-wide bg-terracotta text-bg-primary hover:bg-terracotta-hover transition-all duration-150 shadow-sm active:scale-[0.98] cursor-pointer"
               >
                 <Feather className="w-4 h-4" />
@@ -133,7 +110,7 @@ export default function HomePage() {
         </section>
 
         {/* 2. WRITING SECTION */}
-        <section id="writing-area" className="scroll-mt-24 sm:scroll-mt-28 py-14 sm:py-20 px-4 sm:px-6">
+        <section className="scroll-mt-24 sm:scroll-mt-28 py-14 sm:py-20 px-4 sm:px-6">
           <div className="w-full max-w-[60rem] mx-auto">
             <WritingEditor
               onSuccess={fetchRecentThoughts}
@@ -168,7 +145,9 @@ export default function HomePage() {
             </div>
 
             {/* Responsive Card Grid */}
-            {loading ? (
+            {feedError ? (
+              <div role="alert" className="text-center text-sm text-text-secondary py-8">Could not load thoughts right now. <button className="underline" onClick={fetchRecentThoughts}>Try again</button></div>
+            ) : loading ? (
               <div className="space-y-4">
                 {[1, 2].map((i) => (
                   <div
@@ -218,16 +197,16 @@ export default function HomePage() {
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 sm:gap-8 items-stretch">
-              {/* Feature Card 1: Zero Exposure */}
+              {/* Feature Card 1: No Public Profile */}
               <div className="rounded-2xl bg-bg-surface border border-border-subtle hover:border-border-strong p-7 space-y-3.5 shadow-xs transition-colors flex flex-col h-full">
                 <div className="w-11 h-11 rounded-xl bg-terracotta-muted text-terracotta flex items-center justify-center shrink-0">
                   <EyeOff className="w-5 h-5" />
                 </div>
                 <h3 className="font-serif text-xl font-medium text-text-primary">
-                  Zero Exposure
+                  No Public Profile
                 </h3>
                 <p className="text-sm text-text-secondary leading-relaxed font-light flex-1">
-                  No accounts, no email, no public profile. You publish purely anonymously.
+                  No accounts, no email, no public profile. Your words are public when published. Leave out identifying details.
                   Only you receive a private cryptographic key if you ever wish to delete your post.
                 </p>
               </div>
@@ -276,7 +255,7 @@ export default function HomePage() {
             </div>
 
             <h2 className="font-serif text-3xl sm:text-4xl md:text-5xl text-text-primary font-normal leading-[1.18]">
-              Expression without judgement. Connection without exposure.
+              Expression without judgement. Connection without a public profile.
             </h2>
 
             <p className="text-text-secondary text-base sm:text-lg leading-relaxed font-light max-w-3xl">
@@ -291,7 +270,7 @@ export default function HomePage() {
                 <MessageSquareOff className="w-4 h-4 text-terracotta" /> No Public Comment Arguments
               </span>
               <span className="inline-flex items-center gap-1.5">
-                <Shield className="w-4 h-4 text-sage" /> No Tracking Or Retargeting
+                <Shield className="w-4 h-4 text-sage" /> No Advertising
               </span>
               <span className="inline-flex items-center gap-1.5">
                 <EyeOff className="w-4 h-4 text-terracotta" /> No Registration Required
@@ -475,14 +454,14 @@ export default function HomePage() {
                 You don&apos;t have to hold it all inside.
               </h2>
               <p className="text-sm sm:text-base text-text-secondary font-light leading-relaxed">
-                Take all the space you need. Your words stay completely anonymous, with no account required.
+                Take all the space you need. You can write here without creating an account.
               </p>
             </div>
 
             <div className="pt-2">
               <a
                 href="#writing-area"
-                onClick={scrollToWriting}
+                onClick={openWritingArea}
                 className="inline-flex items-center justify-center gap-2.5 px-7 py-3.5 rounded-xl text-sm font-semibold tracking-wide bg-terracotta text-bg-primary hover:bg-terracotta-hover transition-all duration-150 shadow-sm active:scale-[0.98] cursor-pointer"
               >
                 <Feather className="w-4 h-4" />

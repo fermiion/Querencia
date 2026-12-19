@@ -1,9 +1,10 @@
 "use client";
 
-import React, { useState } from "react";
-import { PublicThought, ReactionType } from "@/lib/services/thoughtService";
+import React, { useState, useId, useRef } from "react";
+import type { PublicThought, ReactionType } from "@/lib/services/thoughtService";
 import { ReportModal } from "./ReportModal";
 import { DeleteModal } from "./DeleteModal";
+import { mayDiscussSensitiveTopics, thoughtPreview } from "@/lib/readingComfort";
 import {
   Heart,
   Users,
@@ -17,6 +18,7 @@ import {
   Shield,
   ChevronDown,
   ChevronUp,
+  EyeOff,
 } from "lucide-react";
 
 interface ThoughtCardProps {
@@ -60,8 +62,6 @@ function formatRelativeTime(dateString: string): string {
   }
 }
 
-// Long thought threshold before showing comfortable fold toggle
-const LONG_CONTENT_CHAR_THRESHOLD = 900;
 
 export function ThoughtCard({
   thought,
@@ -73,25 +73,35 @@ export function ThoughtCard({
   const [reportModalOpen, setReportModalOpen] = useState(false);
   const [deleteModalOpen, setDeleteModalOpen] = useState(false);
   const [reacting, setReacting] = useState<string | null>(null);
+  const [reactionError, setReactionError] = useState(false);
 
   // Accessible expand/collapse for very lengthy stories
-  const isLengthy = thought.content.length > LONG_CONTENT_CHAR_THRESHOLD;
+  const preview = thoughtPreview(thought.content);
+  const isLengthy = preview.truncated;
   const [isExpanded, setIsExpanded] = useState(false);
+  const [isHidden, setIsHidden] = useState(false);
+  const [revealed, setRevealed] = useState(false);
+  const sensitive = mayDiscussSensitiveTopics(thought.content);
+  const showContent = !sensitive || revealed;
+  const contentId = useId();
+  const menuButton = useRef<HTMLButtonElement>(null);
 
   const handleReact = async (type: ReactionType) => {
     if (reacting || userReacted[type]) return;
 
     setReacting(type);
-    setUserReacted((prev) => ({ ...prev, [type]: true }));
+    setReactionError(false);
 
     try {
-      await fetch(`/api/thoughts/${thought.id}/react`, {
+      const response = await fetch(`/api/thoughts/${thought.id}/react`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ reactionType: type }),
       });
+      if (!response.ok) throw new Error("Reaction failed");
+      setUserReacted((prev) => ({ ...prev, [type]: true }));
     } catch {
-      // Retain optimistic selected state
+      setReactionError(true);
     } finally {
       setReacting(null);
     }
@@ -130,7 +140,14 @@ export function ThoughtCard({
   ];
 
   // Split content into clean paragraphs while preserving line breaks
-  const paragraphs = thought.content.split(/\n\s*\n/);
+  const paragraphs = (isExpanded ? thought.content : preview.content).split(/\n\s*\n/);
+
+  if (isHidden) return (
+    <div className="rounded-2xl border border-border-subtle bg-bg-surface px-5 py-4 flex items-center justify-between gap-3 text-sm text-text-secondary">
+      <span role="status">Reflection hidden.</span>
+      <button className="underline text-terracotta py-2" onClick={() => setIsHidden(false)}>Undo</button>
+    </div>
+  );
 
   return (
     <>
@@ -160,12 +177,14 @@ export function ThoughtCard({
           </div>
 
           {/* Options Menu Dropdown */}
-          <div className="relative">
+          <div className="relative" onKeyDown={(event) => { if (event.key === "Escape") { setMenuOpen(false); menuButton.current?.focus(); } }}>
             <button
               type="button"
+              ref={menuButton}
               onClick={() => setMenuOpen(!menuOpen)}
-              className="p-1.5 rounded-lg text-text-muted hover:text-text-primary hover:bg-bg-elevated transition-colors cursor-pointer"
+              className="min-h-11 min-w-11 grid place-items-center p-1.5 rounded-lg text-text-muted hover:text-text-primary hover:bg-bg-elevated transition-colors cursor-pointer"
               aria-label="Thought options"
+              aria-expanded={menuOpen}
             >
               <MoreHorizontal className="w-4 h-4" />
             </button>
@@ -177,6 +196,10 @@ export function ThoughtCard({
                   onClick={() => setMenuOpen(false)}
                 />
                 <div className="absolute right-0 top-8 z-20 w-48 rounded-xl bg-bg-elevated border border-border-strong shadow-xl py-1 text-xs">
+                  <button type="button" onClick={() => { setMenuOpen(false); setIsHidden(true); }}
+                    className="w-full flex items-center gap-2 px-3.5 py-3 text-text-secondary hover:text-text-primary hover:bg-bg-surface text-left">
+                    <EyeOff className="w-4 h-4" aria-hidden="true" /> Hide this thought
+                  </button>
                   <button
                     type="button"
                     onClick={() => {
@@ -207,28 +230,32 @@ export function ThoughtCard({
 
         {/* Thought Main Content in Lora serif with complete paragraph spacing */}
         <div className="mb-6 relative">
-          <div
-            className={`space-y-4 font-serif text-lg sm:text-xl text-text-primary leading-relaxed font-normal select-text ${
-              isLengthy && !isExpanded
-                ? "max-h-[380px] overflow-hidden mask-gradient-b"
-                : ""
-            }`}
-          >
-            {paragraphs.map((para, idx) => (
-              <p key={idx} className="whitespace-pre-wrap">
-                {para}
+          {sensitive && <div className="mb-4 rounded-xl border border-border-subtle bg-bg-elevated/50 p-4 text-sm text-text-secondary">
+            <p>This reflection may discuss distress or sensitive experiences.</p>
+            <button type="button" className="mt-2 py-2 font-medium text-terracotta underline"
+              aria-expanded={revealed} aria-controls={contentId}
+              onClick={() => setRevealed(!revealed)}>
+              {revealed ? "Hide reflection" : "Read when ready"}
+            </button>
+          </div>}
+          <div id={contentId} hidden={!showContent}
+            className="space-y-4 font-serif text-lg sm:text-xl text-text-primary leading-relaxed font-normal select-text">
+            {showContent && paragraphs.map((para, idx) => (
+              <p key={idx} className="whitespace-pre-wrap [overflow-wrap:anywhere]">
+                {para}{!isExpanded && isLengthy && idx === paragraphs.length - 1 ? "…" : ""}
               </p>
             ))}
           </div>
 
           {/* Accessible Expand/Collapse Button for lengthy stories */}
-          {isLengthy && (
+          {showContent && isLengthy && (
             <div className="pt-3">
               <button
                 type="button"
                 onClick={() => setIsExpanded(!isExpanded)}
                 className="inline-flex items-center gap-1.5 text-xs font-semibold text-terracotta hover:underline cursor-pointer py-1"
                 aria-expanded={isExpanded}
+                aria-controls={contentId}
               >
                 {isExpanded ? (
                   <>
@@ -250,7 +277,7 @@ export function ThoughtCard({
         <div className="pt-4 border-t border-border-subtle flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="text-xs text-text-muted flex items-center gap-1.5">
             <Shield className="w-3.5 h-3.5 text-sage" />
-            <span>Shared anonymously</span>
+            <span>Shared without a public profile</span>
           </div>
 
           {/* Supportive Reactions Grid - Pure Kindness, No Numerical Counts */}
@@ -268,10 +295,11 @@ export function ThoughtCard({
                   key={btn.type}
                   type="button"
                   onClick={() => handleReact(btn.type)}
-                  aria-pressed={isSelected}
+                  aria-pressed={Boolean(isSelected)}
+                  disabled={Boolean(reacting) || Boolean(isSelected)}
                   aria-label={isSelected ? `${btn.label} (sent)` : btn.label}
                   title={btn.label}
-                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium border transition-all duration-150 cursor-pointer ${
+                  className={`inline-flex items-center gap-1.5 px-3 min-h-11 rounded-lg text-xs font-medium border transition-all duration-150 cursor-pointer ${
                     isSelected
                       ? btn.activeColor
                       : "border-border-subtle bg-bg-elevated/60 text-text-secondary hover:text-text-primary hover:border-border-strong active:scale-95"
@@ -288,21 +316,22 @@ export function ThoughtCard({
             })}
           </div>
         </div>
+        {reactionError && <p role="alert" className="mt-3 text-sm text-text-secondary">Could not send your reaction. Please try again.</p>}
       </article>
 
       {/* Modals */}
-      <ReportModal
+      {reportModalOpen && <ReportModal
         thoughtId={thought.id}
         isOpen={reportModalOpen}
         onClose={() => setReportModalOpen(false)}
-      />
+      />}
 
-      <DeleteModal
+      {deleteModalOpen && <DeleteModal
         thoughtId={thought.id}
         isOpen={deleteModalOpen}
         onClose={() => setDeleteModalOpen(false)}
         onDeleted={(id) => onDeleted?.(id)}
-      />
+      />}
     </>
   );
 }

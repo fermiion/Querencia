@@ -1,7 +1,7 @@
 import React from "react";
 import { Navbar } from "@/components/layout/Navbar";
 import { Footer } from "@/components/layout/Footer";
-import { ShieldCheck, Check, X, AlertTriangle, Heart } from "lucide-react";
+import { ShieldCheck, Check, X, Heart } from "lucide-react";
 import Link from "next/link";
 
 export default function GuidelinesPage() {
@@ -25,7 +25,7 @@ export default function GuidelinesPage() {
     <div className="min-h-screen flex flex-col bg-bg-primary text-text-primary">
       <Navbar />
 
-      <main className="flex-1 max-w-4xl w-full mx-auto px-4 sm:px-6 py-12 sm:py-20 space-y-12">
+      <main id="main-content" tabIndex={-1} className="flex-1 max-w-[63rem] w-full mx-auto px-4 sm:px-6 py-12 sm:py-20 space-y-12">
         {/* Header */}
         <div className="text-center space-y-3">
           <div className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-sage-muted/50 border border-sage/20 text-xs font-semibold uppercase tracking-wider text-sage">

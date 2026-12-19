@@ -11,7 +11,7 @@ export async function GET() {
   try {
     const queue = await ThoughtService.getModerationQueue();
     return NextResponse.json(queue);
-  } catch (err: any) {
+  } catch (err) {
     console.error("Admin queue error:", err);
     return NextResponse.json(
       { error: "Could not retrieve moderation queue." },

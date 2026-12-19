@@ -1,13 +1,11 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useCallback } from "react";
 import { Navbar } from "@/components/layout/Navbar";
 import { Footer } from "@/components/layout/Footer";
-import { Thought, Report } from "@/lib/services/thoughtService";
+import type { PublicThought, Report } from "@/lib/services/thoughtService";
 import {
-  ShieldAlert,
   Lock,
-  KeyRound,
   CheckCircle,
   XCircle,
   AlertTriangle,
@@ -27,8 +25,8 @@ interface AdminStats {
 }
 
 interface ModerationQueue {
-  heldThoughts: Thought[];
-  reports: (Report & { thought?: any })[];
+  heldThoughts: PublicThought[];
+  reports: (Report & { thought?: PublicThought })[];
 }
 
 export default function AdminPage() {
@@ -42,14 +40,38 @@ export default function AdminPage() {
   const [dbStatus, setDbStatus] = useState<{ isSupabase: boolean; provider: string } | null>(null);
   const [queue, setQueue] = useState<ModerationQueue | null>(null);
   const [activeTab, setActiveTab] = useState<"held" | "reports">("held");
+  const [dashboardError, setDashboardError] = useState<string | null>(null);
   const [actionInProgress, setActionInProgress] = useState<string | null>(null);
 
-  // Check auth on mount
-  useEffect(() => {
-    checkAuthStatus();
+  const loadDashboardData = useCallback(async () => {
+    setDashboardError(null);
+    try {
+      const [statsRes, queueRes] = await Promise.all([
+        fetch("/api/admin/stats"),
+        fetch("/api/admin/queue"),
+      ]);
+
+      if (statsRes.status === 401 || queueRes.status === 401) {
+        setAuthenticated(false); setStats(null); setQueue(null); setDbStatus(null);
+        setAuthError("Your session expired. Please sign in again."); return;
+      }
+      if (!statsRes.ok || !queueRes.ok) throw new Error("Could not refresh the moderation dashboard.");
+      if (statsRes.ok) {
+        const statsData = await statsRes.json();
+        setStats(statsData.stats);
+        setDbStatus(statsData.dbStatus);
+      }
+
+      if (queueRes.ok) {
+        const queueData = await queueRes.json();
+        setQueue(queueData);
+      }
+    } catch (err) {
+      setDashboardError(err instanceof Error ? err.message : "Could not load moderation data.");
+    }
   }, []);
 
-  const checkAuthStatus = async () => {
+  const checkAuthStatus = useCallback(async () => {
     try {
       const res = await fetch("/api/admin/auth");
       const data = await res.json();
@@ -60,7 +82,12 @@ export default function AdminPage() {
     } catch {
       setAuthenticated(false);
     }
-  };
+  }, [loadDashboardData]);
+
+  useEffect(() => {
+    const frame = requestAnimationFrame(() => void checkAuthStatus());
+    return () => cancelAnimationFrame(frame);
+  }, [checkAuthStatus]);
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -84,8 +111,8 @@ export default function AdminPage() {
       setAuthenticated(true);
       setPasscode("");
       loadDashboardData();
-    } catch (err: any) {
-      setAuthError(err.message || "Invalid administrative passcode.");
+    } catch (err) {
+      setAuthError((err instanceof Error ? err.message : null) || "Invalid administrative passcode.");
     } finally {
       setLoading(false);
     }
@@ -98,30 +125,9 @@ export default function AdminPage() {
     setQueue(null);
   };
 
-  const loadDashboardData = async () => {
-    try {
-      const [statsRes, queueRes] = await Promise.all([
-        fetch("/api/admin/stats"),
-        fetch("/api/admin/queue"),
-      ]);
-
-      if (statsRes.ok) {
-        const statsData = await statsRes.json();
-        setStats(statsData.stats);
-        setDbStatus(statsData.dbStatus);
-      }
-
-      if (queueRes.ok) {
-        const queueData = await queueRes.json();
-        setQueue(queueData);
-      }
-    } catch (err) {
-      console.error("Failed to load admin data:", err);
-    }
-  };
-
   const handleModerateThought = async (thoughtId: string, decision: "approved" | "removed") => {
     setActionInProgress(thoughtId);
+    setDashboardError(null);
     try {
       const res = await fetch("/api/admin/moderate", {
         method: "POST",
@@ -134,11 +140,13 @@ export default function AdminPage() {
         }),
       });
 
-      if (res.ok) {
-        loadDashboardData();
+      if (!res.ok) {
+        const data = await res.json();
+        throw new Error(data.error || "Could not complete this moderation action.");
       }
+      await loadDashboardData();
     } catch (err) {
-      console.error("Moderation action failed:", err);
+      setDashboardError(err instanceof Error ? err.message : "Moderation action failed.");
     } finally {
       setActionInProgress(null);
     }
@@ -146,6 +154,7 @@ export default function AdminPage() {
 
   const handleResolveReport = async (reportId: string, action: "dismiss" | "remove_content") => {
     setActionInProgress(reportId);
+    setDashboardError(null);
     try {
       const res = await fetch("/api/admin/moderate", {
         method: "POST",
@@ -158,11 +167,13 @@ export default function AdminPage() {
         }),
       });
 
-      if (res.ok) {
-        loadDashboardData();
+      if (!res.ok) {
+        const data = await res.json();
+        throw new Error(data.error || "Could not complete this moderation action.");
       }
+      await loadDashboardData();
     } catch (err) {
-      console.error("Report action failed:", err);
+      setDashboardError(err instanceof Error ? err.message : "Report action failed.");
     } finally {
       setActionInProgress(null);
     }
@@ -181,7 +192,7 @@ export default function AdminPage() {
     <div className="min-h-screen flex flex-col bg-bg-primary text-text-primary">
       <Navbar />
 
-      <main className="flex-1 max-w-5xl w-full mx-auto px-4 sm:px-6 py-12">
+      <main id="main-content" tabIndex={-1} className="flex-1 max-w-[63rem] w-full mx-auto px-4 sm:px-6 py-12">
         {!authenticated ? (
           /* LOGIN SCREEN */
           <div className="max-w-md mx-auto my-12 rounded-2xl bg-bg-surface border border-border-strong p-8 shadow-xl space-y-6">
@@ -219,7 +230,7 @@ export default function AdminPage() {
                   autoFocus
                 />
                 <p className="text-[11px] text-text-muted">
-                  Default developer key: <code>unspoken-admin-safe-2026</code> (configurable via <code>ADMIN_SECRET_KEY</code>)
+                  Use the passcode configured by the site operator.
                 </p>
               </div>
 
@@ -236,6 +247,7 @@ export default function AdminPage() {
         ) : (
           /* AUTHENTICATED DASHBOARD */
           <div className="space-y-8">
+            {dashboardError && <div role="alert" className="rounded-xl border border-terracotta/40 bg-bg-elevated p-4 text-sm text-text-primary">{dashboardError} <button className="underline ml-2" onClick={loadDashboardData}>Refresh dashboard</button></div>}
             {/* Top Bar */}
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 border-b border-border-subtle">
               <div>

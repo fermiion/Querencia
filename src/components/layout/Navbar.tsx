@@ -1,16 +1,18 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useRef } from "react";
 import Link from "next/link";
+import { openWritingArea } from "@/lib/writingNavigation";
 import { usePathname } from "next/navigation";
 import { useTheme } from "@/context/ThemeContext";
 import { Logo } from "@/components/common/Logo";
-import { Sun, Moon, Feather, Menu, X, Shield, Compass, BookOpen, Home } from "lucide-react";
+import { Sun, Moon, Feather, Menu, X, Shield, Compass, BookOpen, Home, LogOut } from "lucide-react";
 
 export function Navbar() {
   const { theme, toggleTheme } = useTheme();
   const pathname = usePathname();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const mobileMenuButton = useRef<HTMLButtonElement>(null);
 
   const navLinks = [
     { label: "Home", href: "/", icon: Home },
@@ -24,24 +26,9 @@ export function Navbar() {
     return pathname.startsWith(href);
   };
 
-  const handleWriteClick = (e: React.MouseEvent<HTMLAnchorElement>) => {
-    setMobileMenuOpen(false);
-    if (pathname === "/") {
-      e.preventDefault();
-      const el = document.getElementById("writing-area");
-      if (el) {
-        el.scrollIntoView({ behavior: "smooth", block: "start" });
-        setTimeout(() => {
-          const textarea = el.querySelector("textarea");
-          if (textarea) textarea.focus();
-        }, 400);
-      }
-    }
-  };
-
   return (
-    <header className="sticky top-0 z-40 w-full backdrop-blur-md bg-bg-primary/90 border-b border-border-subtle transition-colors duration-200">
-      <div className="max-w-6xl mx-auto px-4 sm:px-6 h-18 flex items-center justify-between">
+    <header onKeyDown={(event) => { if (event.key === "Escape" && mobileMenuOpen) { setMobileMenuOpen(false); mobileMenuButton.current?.focus(); } }} className="sticky top-0 z-40 w-full backdrop-blur-md bg-bg-primary/90 border-b border-border-subtle transition-colors duration-200">
+      <div className="max-w-[63rem] mx-auto px-4 sm:px-6 h-18 flex items-center justify-between">
         {/* Left: Brand Logo */}
         <div className="flex items-center">
           <Logo size="md" />
@@ -58,6 +45,7 @@ export function Navbar() {
               <Link
                 key={link.href}
                 href={link.href}
+                aria-current={active ? "page" : undefined}
                 className={`px-3.5 py-1.5 rounded-full text-xs font-medium transition-all duration-150 ${
                   active
                     ? "text-terracotta bg-terracotta-muted font-semibold shadow-xs"
@@ -97,21 +85,27 @@ export function Navbar() {
 
           {/* Prominent Write a Thought Button */}
           <Link
-            href={pathname === "/" ? "#writing-area" : "/#writing-area"}
-            onClick={handleWriteClick}
+            href={pathname === "/" ? "#writing-area" : "/write#writing-area"}
+            onClick={(event) => { openWritingArea(event); setMobileMenuOpen(false); }}
             className="inline-flex items-center gap-2 px-4.5 py-2.5 rounded-xl text-xs font-semibold tracking-wide bg-terracotta text-bg-primary hover:bg-terracotta-hover shadow-sm transition-all duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-terracotta active:scale-[0.98] cursor-pointer"
           >
             <Feather className="w-3.5 h-3.5" />
             <span>Write a Thought</span>
           </Link>
+          <Link href="/pause" className="grid place-items-center min-h-11 min-w-11 rounded-xl border border-border-subtle text-text-secondary hover:text-text-primary" aria-label="Take a break" title="Take a break">
+            <LogOut className="w-4 h-4" aria-hidden="true" />
+          </Link>
         </div>
 
         {/* Mobile: Controls */}
-        <div className="flex md:hidden items-center gap-2">
+        <div className="flex md:hidden items-center gap-1 sm:gap-2">
+          <Link href="/pause" className="grid place-items-center min-h-11 min-w-11 rounded-lg text-text-secondary hover:text-text-primary" aria-label="Take a break" title="Take a break">
+            <LogOut className="w-4 h-4" aria-hidden="true" />
+          </Link>
           <button
             type="button"
             onClick={toggleTheme}
-            className="p-2 rounded-lg text-text-secondary hover:text-text-primary bg-bg-surface border border-border-subtle cursor-pointer"
+            className="min-h-11 min-w-11 grid place-items-center p-2 rounded-lg text-text-secondary hover:text-text-primary bg-bg-surface border border-border-subtle cursor-pointer"
             aria-label="Toggle visual theme"
           >
             {theme === "dark" ? (
@@ -123,8 +117,11 @@ export function Navbar() {
 
           <button
             type="button"
+            ref={mobileMenuButton}
+            aria-expanded={mobileMenuOpen}
+            aria-controls="mobile-navigation"
             onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-            className="p-2 rounded-lg text-text-secondary hover:text-text-primary bg-bg-surface border border-border-subtle cursor-pointer"
+            className="min-h-11 min-w-11 grid place-items-center p-2 rounded-lg text-text-secondary hover:text-text-primary bg-bg-surface border border-border-subtle cursor-pointer"
             aria-label={mobileMenuOpen ? "Close navigation menu" : "Open navigation menu"}
           >
             {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
@@ -134,8 +131,8 @@ export function Navbar() {
 
       {/* Mobile Drawer */}
       {mobileMenuOpen && (
-        <div className="md:hidden border-b border-border-subtle bg-bg-surface/95 backdrop-blur-md px-4 py-4 space-y-3">
-          <nav className="flex flex-col space-y-1">
+        <div id="mobile-navigation" className="md:hidden border-b border-border-subtle bg-bg-surface/95 backdrop-blur-md px-4 py-4 space-y-3">
+          <nav aria-label="Mobile navigation" className="flex flex-col space-y-1">
             {navLinks.map((link) => {
               const active = isActive(link.href);
               const Icon = link.icon;
@@ -143,6 +140,7 @@ export function Navbar() {
                 <Link
                   key={link.href}
                   href={link.href}
+                  aria-current={active ? "page" : undefined}
                   onClick={() => setMobileMenuOpen(false)}
                   className={`px-3.5 py-2.5 rounded-xl text-sm font-medium flex items-center gap-2.5 transition-colors ${
                     active
@@ -159,8 +157,8 @@ export function Navbar() {
 
           <div className="pt-2 border-t border-border-subtle">
             <Link
-              href={pathname === "/" ? "#writing-area" : "/#writing-area"}
-              onClick={handleWriteClick}
+              href={pathname === "/" ? "#writing-area" : "/write#writing-area"}
+              onClick={(event) => { openWritingArea(event); setMobileMenuOpen(false); }}
               className="w-full inline-flex items-center justify-center gap-2 px-4 py-3 rounded-xl text-sm font-semibold bg-terracotta text-bg-primary hover:bg-terracotta-hover transition-colors cursor-pointer"
             >
               <Feather className="w-4 h-4" />

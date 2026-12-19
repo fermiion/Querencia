@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useId } from "react";
 import Link from "next/link";
 
 interface LogoProps {
@@ -14,6 +14,7 @@ export function Logo({
   className = "",
   href = "/",
 }: LogoProps) {
+  const gradientId = useId();
   const iconDimensions = {
     sm: { w: 22, h: 22, stroke: 1.8, r: 2.2 },
     md: { w: 28, h: 28, stroke: 2, r: 2.8 },
@@ -40,7 +41,7 @@ export function Logo({
       >
         <defs>
           <radialGradient
-            id="logoCenterGlow"
+            id={gradientId}
             cx="50%"
             cy="50%"
             r="50%"
@@ -73,7 +74,7 @@ export function Logo({
         />
 
         {/* Gentle Ambient Radiance */}
-        <circle cx="18" cy="18" r="8" fill="url(#logoCenterGlow)" opacity="0.3" />
+        <circle cx="18" cy="18" r="8" fill={`url(#${gradientId})`} opacity="0.3" />
 
         {/* Central Light emerging from silence */}
         <circle

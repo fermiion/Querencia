@@ -1,5 +1,6 @@
 "use client";
 
+import { Modal } from "@/components/common/Modal";
 import React, { useState } from "react";
 import { KeyRound, X, Check, Loader2, AlertCircle } from "lucide-react";
 
@@ -50,20 +51,15 @@ export function DeleteModal({
         onDeleted(thoughtId);
         onClose();
       }, 1500);
-    } catch (err: any) {
-      setError(err.message || "Invalid deletion key. Please double-check the key you saved.");
+    } catch (err) {
+      setError((err instanceof Error ? err.message : null) || "Invalid deletion key. Please double-check the key you saved.");
     } finally {
       setSubmitting(false);
     }
   };
 
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="delete-modal-title"
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-150"
-    >
+    <Modal isOpen={isOpen} titleId="delete-modal-title" onClose={onClose}>
       <div className="relative w-full max-w-md rounded-2xl bg-bg-surface border border-border-strong shadow-2xl p-6 text-text-primary">
         <button
           type="button"
@@ -79,11 +75,11 @@ export function DeleteModal({
             <div className="w-12 h-12 mx-auto rounded-full bg-sage-muted text-sage flex items-center justify-center">
               <Check className="w-6 h-6" />
             </div>
-            <h3 className="text-lg font-serif font-medium text-text-primary">
-              Thought Permanently Removed
+            <h3 id="delete-modal-title" className="text-lg font-serif font-medium text-text-primary">
+              Thought Removed
             </h3>
             <p className="text-sm text-text-secondary">
-              Your words have been erased from the public sanctuary.
+              Your thought has been removed from the active service.
             </p>
           </div>
         ) : (
@@ -107,11 +103,13 @@ export function DeleteModal({
             )}
 
             <div className="space-y-1.5">
-              <label className="text-xs font-semibold uppercase tracking-wider text-text-secondary">
+              <label htmlFor="deletion-key" className="text-xs font-semibold uppercase tracking-wider text-text-secondary">
                 Secret Deletion Key
               </label>
               <input
-                type="text"
+                type="password"
+                autoComplete="off"
+                id="deletion-key"
                 value={token}
                 onChange={(e) => setToken(e.target.value)}
                 placeholder="e.g. unspoken-del-..."
@@ -133,7 +131,7 @@ export function DeleteModal({
               </button>
               <button
                 type="submit"
-                disabled={submitting}
+                disabled={submitting || success}
                 className="inline-flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium bg-red-700/80 hover:bg-red-700 text-white transition-colors disabled:opacity-50"
               >
                 {submitting && <Loader2 className="w-4 h-4 animate-spin" />}
@@ -143,6 +141,6 @@ export function DeleteModal({
           </form>
         )}
       </div>
-    </div>
+    </Modal>
   );
 }

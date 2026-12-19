@@ -36,12 +36,7 @@ export interface PublicThought {
   created_at: string;
   published_at: string;
   is_demonstration?: boolean;
-  reactions_count: {
-    hear_you: number;
-    not_alone: number;
-    warmth: number;
-    understand: number;
-  };
+
 }
 
 export interface Report {
@@ -68,96 +63,30 @@ interface LocalStore {
   moderationEvents: ModerationEvent[];
 }
 
-// Initial warm, realistic seeds for initial launch
-const INITIAL_SEEDS: Thought[] = [
-  {
-    id: "f47ac10b-58cc-4372-a567-0e02b2c3d479",
-    content: "I told everyone I was fine with moving to a new city, but some nights the quiet in this room is so loud it physically aches. I just want someone to know I'm trying my best.",
-    content_hash: computeContentHash("I told everyone I was fine with moving to a new city, but some nights the quiet in this room is so loud it physically aches. I just want someone to know I'm trying my best."),
-    category: "loneliness",
-    status: "published",
-    created_at: new Date(Date.now() - 3600000 * 2).toISOString(),
-    published_at: new Date(Date.now() - 3600000 * 2).toISOString(),
-    deletion_token_hash: hashDeletionToken("seed-token-1"),
-    is_duplicate_acknowledged: false,
-    is_demonstration: true,
-    reactions_count: { hear_you: 14, not_alone: 22, warmth: 19, understand: 11 },
-  },
-  {
-    id: "7c9e6679-7425-40de-944b-e07fc1f90ae7",
-    content: "To the person I haven't spoken to in three years: I forgave you a long time ago. I just didn't have the courage to say it out loud without reopening the wound.",
-    content_hash: computeContentHash("To the person I haven't spoken to in three years: I forgave you a long time ago. I just didn't have the courage to say it out loud without reopening the wound."),
-    category: "things-left-unsaid",
-    status: "published",
-    created_at: new Date(Date.now() - 3600000 * 6).toISOString(),
-    published_at: new Date(Date.now() - 3600000 * 6).toISOString(),
-    deletion_token_hash: hashDeletionToken("seed-token-2"),
-    is_duplicate_acknowledged: false,
-    is_demonstration: true,
-    reactions_count: { hear_you: 31, not_alone: 18, warmth: 25, understand: 17 },
-  },
-  {
-    id: "e102f9c8-1153-4315-bb8a-2e4b09b9f69b",
-    content: "I finally finished the painting I started when my mother was still here. It took me two years to pick up the brush again. Today, the colours felt warm instead of heavy.",
-    content_hash: computeContentHash("I finally finished the painting I started when my mother was still here. It took me two years to pick up the brush again. Today, the colours felt warm instead of heavy."),
-    category: "hope",
-    status: "published",
-    created_at: new Date(Date.now() - 3600000 * 12).toISOString(),
-    published_at: new Date(Date.now() - 3600000 * 12).toISOString(),
-    deletion_token_hash: hashDeletionToken("seed-token-3"),
-    is_duplicate_acknowledged: false,
-    is_demonstration: true,
-    reactions_count: { hear_you: 28, not_alone: 9, warmth: 42, understand: 16 },
-  },
-  {
-    id: "b218579e-4e4b-4861-9f93-3e7428c0dbd1",
-    content: "I spend all day mentoring juniors and leading meetings, but deep inside I often wonder if I'm just playing a character who knows what they're doing.",
-    content_hash: computeContentHash("I spend all day mentoring juniors and leading meetings, but deep inside I often wonder if I'm just playing a character who knows what they're doing."),
-    category: "personal-growth",
-    status: "published",
-    created_at: new Date(Date.now() - 3600000 * 24).toISOString(),
-    published_at: new Date(Date.now() - 3600000 * 24).toISOString(),
-    deletion_token_hash: hashDeletionToken("seed-token-4"),
-    is_duplicate_acknowledged: false,
-    is_demonstration: true,
-    reactions_count: { hear_you: 45, not_alone: 52, warmth: 27, understand: 38 },
-  },
-];
-
 // Local JSON File Path for persistent local development fallback
 const DATA_DIR = path.join(process.cwd(), ".data");
 const STORE_FILE = path.join(DATA_DIR, "unspoken-store.json");
 
 function ensureLocalStore(): LocalStore {
-  try {
-    if (!fs.existsSync(DATA_DIR)) {
-      fs.mkdirSync(DATA_DIR, { recursive: true });
-    }
-    if (!fs.existsSync(STORE_FILE)) {
-      const initial: LocalStore = {
-        thoughts: INITIAL_SEEDS,
-        reports: [],
-        moderationEvents: [],
-      };
-      fs.writeFileSync(STORE_FILE, JSON.stringify(initial, null, 2), "utf8");
-      return initial;
-    }
-    const raw = fs.readFileSync(STORE_FILE, "utf8");
-    return JSON.parse(raw) as LocalStore;
-  } catch (err) {
-    console.error("Local store read error, falling back to memory:", err);
-    return { thoughts: INITIAL_SEEDS, reports: [], moderationEvents: [] };
+  if (process.env.NODE_ENV === "production" && process.env.UNSPOKEN_ALLOW_LOCAL_STORE !== "1") {
+    throw new Error("A production database is required. Local storage is disabled.");
   }
+  if (!fs.existsSync(STORE_FILE)) {
+    return { thoughts: [], reports: [], moderationEvents: [] };
+  }
+  const store: LocalStore = JSON.parse(fs.readFileSync(STORE_FILE, "utf8"));
+  store.thoughts = store.thoughts.filter((thought) => !thought.is_demonstration);
+  return store;
 }
 
 function saveLocalStore(store: LocalStore) {
+  fs.mkdirSync(DATA_DIR, { recursive: true, mode: 0o700 });
+  const tempFile = path.join(DATA_DIR, crypto.randomUUID());
+  fs.writeFileSync(tempFile, JSON.stringify(store, null, 2), { mode: 0o600 });
   try {
-    if (!fs.existsSync(DATA_DIR)) {
-      fs.mkdirSync(DATA_DIR, { recursive: true });
-    }
-    fs.writeFileSync(STORE_FILE, JSON.stringify(store, null, 2), "utf8");
-  } catch (err) {
-    console.error("Local store write error:", err);
+    fs.renameSync(tempFile, STORE_FILE);
+  } finally {
+    fs.rmSync(tempFile, { force: true });
   }
 }
 
@@ -170,12 +99,6 @@ function toPublicThought(t: Thought): PublicThought {
     created_at: t.created_at,
     published_at: t.published_at,
     is_demonstration: t.is_demonstration,
-    reactions_count: t.reactions_count || {
-      hear_you: 0,
-      not_alone: 0,
-      warmth: 0,
-      understand: 0,
-    },
   };
 }
 
@@ -205,7 +128,7 @@ export class ThoughtService {
         .limit(1);
 
       if (error) {
-        console.error("Supabase duplicate check error:", error);
+        throw new Error("Could not check duplicate content.");
       } else if (data && data.length > 0) {
         return true;
       }
@@ -300,7 +223,7 @@ export class ThoughtService {
     if (isSupabaseConfigured && supabaseServer) {
       let query = supabaseServer
         .from("thoughts")
-        .select("id, content, category, created_at, published_at, reactions_count", {
+        .select("id, content, category, created_at, published_at", {
           count: "exact",
         })
         .eq("status", "published")
@@ -313,7 +236,7 @@ export class ThoughtService {
       const { data, count, error } = await query.range(offset, offset + limit - 1);
 
       if (error) {
-        console.error("Supabase getThoughts error:", error);
+        throw new Error("Could not load the published feed.");
       } else {
         const total = count || 0;
         return {
@@ -351,12 +274,13 @@ export class ThoughtService {
    */
   static async getThoughtById(id: string): Promise<PublicThought | null> {
     if (isSupabaseConfigured && supabaseServer) {
-      const { data } = await supabaseServer
+      const { data, error } = await supabaseServer
         .from("thoughts")
-        .select("id, content, category, created_at, published_at, reactions_count")
+        .select("id, content, category, created_at, published_at")
         .eq("id", id)
         .eq("status", "published")
-        .single();
+        .maybeSingle();
+      if (error) throw new Error("Could not load thought.");
       return (data as PublicThought) || null;
     }
 
@@ -373,35 +297,16 @@ export class ThoughtService {
     reactionType: ReactionType
   ): Promise<{ success: boolean; newCount: number }> {
     if (isSupabaseConfigured && supabaseServer) {
-      try {
-        await supabaseServer.rpc("increment_reaction", {
-          p_thought_id: thoughtId,
-          p_reaction_type: reactionType,
-        });
-
-        // Also record in reactions table
-        await supabaseServer.from("reactions").insert({
-          thought_id: thoughtId,
-          reaction_type: reactionType,
-        });
-
-        const { data } = await supabaseServer
-          .from("thoughts")
-          .select("reactions_count")
-          .eq("id", thoughtId)
-          .single();
-
-        return {
-          success: true,
-          newCount: data?.reactions_count?.[reactionType] || 1,
-        };
-      } catch (err) {
-        console.error("Supabase reaction error:", err);
-      }
+      const { data, error } = await supabaseServer.rpc("record_supportive_reaction", {
+        p_thought_id: thoughtId,
+        p_reaction_type: reactionType,
+      });
+      if (error) throw new Error("Could not record reaction.");
+      return { success: typeof data === "number", newCount: typeof data === "number" ? data : 0 };
     }
 
     const store = ensureLocalStore();
-    const thought = store.thoughts.find((t) => t.id === thoughtId);
+    const thought = store.thoughts.find((t) => t.id === thoughtId && t.status === "published");
     if (!thought) return { success: false, newCount: 0 };
 
     if (!thought.reactions_count) {
@@ -430,26 +335,17 @@ export class ThoughtService {
     const now = new Date().toISOString();
 
     if (isSupabaseConfigured && supabaseServer) {
-      const { data, error } = await supabaseServer
-        .from("reports")
-        .insert({
-          thought_id: params.thoughtId,
-          category: params.category,
-          description: params.description || null,
-          status: "pending",
-          created_at: now,
-        })
-        .select("id")
-        .single();
-
-      if (error) {
-        console.error("Supabase report error:", error);
-      } else if (data) {
-        return { success: true, reportId: data.id };
-      }
+      const { data, error } = await supabaseServer.rpc("record_thought_report", {
+        p_thought_id: params.thoughtId,
+        p_category: params.category,
+        p_description: params.description || null,
+      });
+      if (error) throw new Error("Could not save report.");
+      return { success: typeof data === "string", reportId: typeof data === "string" ? data : "" };
     }
 
     const store = ensureLocalStore();
+    if (!store.thoughts.some((t) => t.id === params.thoughtId && t.status === "published")) return { success: false, reportId: "" };
     const newReport: Report = {
       id: reportId,
       thought_id: params.thoughtId,
@@ -492,8 +388,15 @@ export class ThoughtService {
         return { success: false, message: "Invalid deletion key. Check your key and try again." };
       }
 
-      await supabaseServer.from("thoughts").delete().eq("id", thoughtId);
-      return { success: true, message: "Your thought has been permanently removed." };
+      const { error: deleteError, data: deleted } = await supabaseServer
+        .from("thoughts")
+        .delete()
+        .eq("id", thoughtId)
+        .eq("deletion_token_hash", data.deletion_token_hash)
+        .select("id")
+        .maybeSingle();
+      if (deleteError || !deleted) throw new Error("Could not remove thought.");
+      return { success: true, message: "Your thought has been removed." };
     }
 
     const store = ensureLocalStore();
@@ -510,9 +413,25 @@ export class ThoughtService {
 
     // Permanently remove
     store.thoughts.splice(index, 1);
+    store.reports = store.reports.filter((report) => report.thought_id !== thoughtId);
     saveLocalStore(store);
 
-    return { success: true, message: "Your thought has been permanently removed." };
+    return { success: true, message: "Your thought has been removed." };
+  }
+
+  /** Allows authors to remove even held thoughts using only their secret key. */
+  static async deleteByToken(deletionToken: string): Promise<{ success: boolean }> {
+    const tokenHash = hashDeletionToken(deletionToken);
+    if (isSupabaseConfigured && supabaseServer) {
+      const { data, error } = await supabaseServer.from("thoughts")
+        .delete().eq("deletion_token_hash", tokenHash).select("id");
+      if (error) throw new Error("Could not remove thought.");
+      return { success: Boolean(data?.length) };
+    }
+    const thought = ensureLocalStore().thoughts.find((entry) =>
+      verifyDeletionToken(deletionToken, entry.deletion_token_hash));
+    if (!thought) return { success: false };
+    return this.deleteThought(thought.id, deletionToken);
   }
 
   // ==============================================================
@@ -533,6 +452,7 @@ export class ThoughtService {
         supabaseServer.from("thoughts").select("id", { count: "exact", head: true }).eq("status", "removed"),
       ]);
 
+      if ([pubRes, heldRes, repRes, remRes].some((res) => res.error)) throw new Error("Could not load statistics.");
       return {
         totalPublished: pubRes.count || 0,
         pendingHeld: heldRes.count || 0,
@@ -551,35 +471,36 @@ export class ThoughtService {
   }
 
   static async getModerationQueue(): Promise<{
-    heldThoughts: Thought[];
+    heldThoughts: PublicThought[];
     reports: (Report & { thought?: PublicThought })[];
   }> {
     if (isSupabaseConfigured && supabaseServer) {
-      const { data: held } = await supabaseServer
+      const { data: held, error: heldError } = await supabaseServer
         .from("thoughts")
-        .select("*")
+        .select("id, content, category, created_at, published_at")
         .eq("status", "held")
         .order("created_at", { ascending: false });
 
-      const { data: reports } = await supabaseServer
+      const { data: reports, error: reportError } = await supabaseServer
         .from("reports")
-        .select("*, thoughts(id, content, category, created_at, published_at, reactions_count)")
+        .select("*, thoughts(id, content, category, created_at, published_at)")
         .eq("status", "pending")
         .order("created_at", { ascending: false });
 
-      const formattedReports = (reports || []).map((r: any) => ({
+      if (heldError || reportError) throw new Error("Could not load moderation queue.");
+      const formattedReports = (reports || []).map(({ thoughts, ...r }) => ({
         ...r,
-        thought: r.thoughts ? toPublicThought(r.thoughts) : undefined,
+        thought: thoughts as unknown as PublicThought | undefined,
       }));
 
       return {
-        heldThoughts: (held || []) as Thought[],
+        heldThoughts: (held || []) as PublicThought[],
         reports: formattedReports,
       };
     }
 
     const store = ensureLocalStore();
-    const heldThoughts = store.thoughts.filter((t) => t.status === "held");
+    const heldThoughts = store.thoughts.filter((t) => t.status === "held").map(toPublicThought);
     const reports = store.reports
       .filter((r) => r.status === "pending")
       .map((r) => {
@@ -601,25 +522,18 @@ export class ThoughtService {
     const now = new Date().toISOString();
 
     if (isSupabaseConfigured && supabaseServer) {
-      const newStatus = params.decision === "approved" ? "published" : params.decision;
-      await supabaseServer
-        .from("thoughts")
-        .update({ status: newStatus })
-        .eq("id", params.thoughtId);
-
-      await supabaseServer.from("moderation_events").insert({
-        thought_id: params.thoughtId,
-        moderation_category: "admin_decision",
-        decision: params.decision,
-        notes: params.notes || null,
-        reviewed_at: now,
+      const { data, error } = await supabaseServer.rpc("apply_thought_moderation", {
+        p_thought_id: params.thoughtId,
+        p_decision: params.decision,
+        p_notes: params.notes || null,
       });
-
-      return { success: true };
+      if (error) throw new Error("Could not update thought.");
+      return { success: data === true };
     }
 
     const store = ensureLocalStore();
     const thought = store.thoughts.find((t) => t.id === params.thoughtId);
+    if (!thought) return { success: false };
     if (thought) {
       thought.status = params.decision === "approved" ? "published" : params.decision;
       store.moderationEvents.unshift({
@@ -644,31 +558,28 @@ export class ThoughtService {
     const status = params.action === "dismiss" ? "dismissed" : "actioned";
 
     if (isSupabaseConfigured && supabaseServer) {
-      const { data: rep } = await supabaseServer
-        .from("reports")
-        .update({ status })
-        .eq("id", params.reportId)
-        .select("thought_id")
-        .single();
-
-      if (params.action === "remove_content" && rep?.thought_id) {
-        await supabaseServer
-          .from("thoughts")
-          .update({ status: "removed" })
-          .eq("id", rep.thought_id);
-      }
-
-      return { success: true };
+      const { data, error } = await supabaseServer.rpc("resolve_thought_report", {
+        p_report_id: params.reportId,
+        p_action: params.action,
+        p_notes: params.notes || null,
+      });
+      if (error) throw new Error("Could not resolve report.");
+      return { success: data === true };
     }
 
     const store = ensureLocalStore();
-    const rep = store.reports.find((r) => r.id === params.reportId);
+    const rep = store.reports.find((r) => r.id === params.reportId && r.status === "pending");
+    if (!rep) return { success: false };
     if (rep) {
       rep.status = status;
       if (params.action === "remove_content") {
         const thought = store.thoughts.find((t) => t.id === rep.thought_id);
         if (thought) {
           thought.status = "removed";
+          store.moderationEvents.unshift({
+            id: crypto.randomUUID(), thought_id: thought.id, moderation_category: "report",
+            decision: "removed", notes: params.notes, reviewed_at: new Date().toISOString(),
+          });
         }
       }
       saveLocalStore(store);

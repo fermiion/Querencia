@@ -6,8 +6,11 @@
     "dev": "next dev --webpack",
     "build": "next build --webpack",
     "start": "next start",
-    "test": "tsx scripts/test-suite.ts",
-    "lint": "eslint"
+    "test": "node --import tsx scripts/test-suite.ts",
+    "lint": "eslint",
+    "typecheck": "node node_modules/typescript/bin/tsc --noEmit",
+    "preflight": "node --env-file-if-exists=.env.local scripts/preflight.mjs",
+    "build:production": "npm run preflight && npm run build"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.119.0",

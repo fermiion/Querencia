@@ -5,14 +5,14 @@ import { Navbar } from "@/components/layout/Navbar";
 import { Footer } from "@/components/layout/Footer";
 import { WritingEditor } from "@/components/thoughts/WritingEditor";
 import { CrisisSupportBanner } from "@/components/common/CrisisSupportBanner";
-import { Feather, Shield, HeartHandshake, EyeOff, Lock } from "lucide-react";
+import { Feather, HeartHandshake, EyeOff, Lock } from "lucide-react";
 
 export default function WritePage() {
   return (
     <div className="min-h-screen flex flex-col bg-bg-primary text-text-primary">
       <Navbar />
 
-      <main className="flex-1 w-full max-w-[60rem] mx-auto px-4 sm:px-6 py-10 sm:py-16 space-y-8">
+      <main id="main-content" tabIndex={-1} className="flex-1 w-full max-w-[63rem] mx-auto px-4 sm:px-6 py-10 sm:py-16 space-y-8">
         {/* Editorial Heading */}
         <div className="text-center space-y-3">
           <div className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-terracotta-muted/50 border border-terracotta/20 text-xs font-semibold uppercase tracking-wider text-terracotta">
@@ -25,8 +25,7 @@ export default function WritePage() {
           </h1>
 
           <p className="text-sm sm:text-base text-text-secondary max-w-lg mx-auto font-light leading-relaxed">
-            There is no profile attached to your words. No one will know who you are. Speak
-            freely, release what feels heavy, and let silence hold you.
+            There is no public profile attached to your words. Share only what you feel comfortable making public, and leave out identifying details.
           </p>
         </div>
 

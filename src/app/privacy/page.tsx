@@ -1,14 +1,14 @@
 import React from "react";
 import { Navbar } from "@/components/layout/Navbar";
 import { Footer } from "@/components/layout/Footer";
-import { EyeOff, KeyRound, ShieldAlert, Database, Lock, Server } from "lucide-react";
+import { EyeOff, KeyRound, Database, Lock } from "lucide-react";
 
 export default function PrivacyPage() {
   return (
     <div className="min-h-screen flex flex-col bg-bg-primary text-text-primary">
       <Navbar />
 
-      <main className="flex-1 max-w-4xl w-full mx-auto px-4 sm:px-6 py-12 sm:py-20 space-y-12">
+      <main id="main-content" tabIndex={-1} className="flex-1 max-w-[63rem] w-full mx-auto px-4 sm:px-6 py-12 sm:py-20 space-y-12">
         {/* Header */}
         <div className="text-center space-y-3">
           <div className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-terracotta-muted/50 border border-terracotta/20 text-xs font-semibold uppercase tracking-wider text-terracotta">
@@ -34,8 +34,7 @@ export default function PrivacyPage() {
               No Accounts or Profiles
             </h3>
             <p className="text-xs text-text-secondary leading-relaxed">
-              We never collect your email address, phone number, real name, or profile photos. You
-              can browse and submit completely anonymously.
+              Browsing and sharing require no account. Published thoughts are public, so avoid including names, contact details, or details that could identify you or others.
             </p>
           </div>
 
@@ -83,20 +82,16 @@ export default function PrivacyPage() {
               Anonymity to other visitors does not mean the underlying server infrastructure processes
               zero technical metadata. To protect against malicious bots, automated spam, and distributed
               denial-of-service attacks, incoming web requests process basic technical headers and IP
-              addresses temporarily in volatile memory for rate-limiting. This metadata is not linked
-              to your personal identity.
+              addresses from a configured trusted proxy header. For rate-limiting, the app uses temporary keyed digests rather than raw IP addresses. If shared rate limiting is enabled, the database stores short-lived pseudonymous counters; expired counters are periodically cleaned up. Hosting providers may also process or log request metadata.
             </p>
           </div>
 
           <div className="space-y-3">
             <h2 className="font-serif text-2xl text-text-primary font-medium">
-              3. Right to Permanent Erasure
+              3. Drafts and Deletion
             </h2>
             <p>
-              You maintain total control over your shared thoughts. Upon publication, you are given a
-              unique deletion key (format: <code>unspoken-del-...</code>). At any time, you can visit
-              your thought, choose &ldquo;I am the author (Delete)&rdquo;, provide this key, and the
-              thought will be immediately and irreversibly purged from our database.
+              By default, drafts are saved in this browser until you clear them or share them. Turn off “Save drafts on this device” in the editor to remove the saved draft and stop saving future drafts. Others with access to the same browser profile may be able to read them. After sharing, save your deletion key somewhere private. Use it to remove the thought from the active service. Copies made by readers or retained in backups may still exist.
             </p>
           </div>
 
@@ -105,9 +100,7 @@ export default function PrivacyPage() {
               4. Data Retention &amp; Security
             </h2>
             <p>
-              All traffic is encrypted in transit using industry-standard HTTPS / TLS. Database access
-              is restricted with strict Row Level Security (RLS) policies. Deletion keys and moderation
-              audit logs are never exposed through public queries.
+              Use an HTTPS connection when sharing. Moderators can review flagged submissions and reports. Public feeds omit deletion credentials and moderation records.
             </p>
           </div>
         </div>

@@ -12,7 +12,7 @@ export async function GET() {
     const stats = await ThoughtService.getAdminStats();
     const dbStatus = ThoughtService.getStatus();
     return NextResponse.json({ stats, dbStatus });
-  } catch (err: any) {
+  } catch (err) {
     console.error("Admin stats error:", err);
     return NextResponse.json(
       { error: "Could not retrieve statistics." },

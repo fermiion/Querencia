@@ -2,8 +2,10 @@
 
 import React, { useState, useRef, useEffect } from "react";
 import Link from "next/link";
+import { type WritingDraft, draftMatches, DRAFT_STORAGE_KEY, readDraft, writeDraft, draftsEnabled, setDraftPreference, DRAFT_PREFERENCE_KEY } from "@/lib/writingDraft";
 import { SuccessModal } from "./SuccessModal";
 import { ClearDraftModal } from "./ClearDraftModal";
+import { mayExpressPersonalDistress } from "@/lib/readingComfort";
 import { CrisisSupportBanner } from "@/components/common/CrisisSupportBanner";
 import {
   Feather,
@@ -38,15 +40,6 @@ const CATEGORIES = [
 // Generous technical safety ceiling (100,000 characters) - not displayed to users
 const TECHNICAL_SAFETY_CEILING = 100000;
 
-// Local storage key for draft persistence
-const DRAFT_STORAGE_KEY = "unspoken_writing_draft_v1";
-
-interface WritingDraft {
-  content: string;
-  category: string;
-  savedAt: number;
-}
-
 export function WritingEditor({
   initialCategory = "unspoken",
   isStandalonePage = false,
@@ -60,7 +53,8 @@ export function WritingEditor({
 
   // Draft management state
   const [isInitialized, setIsInitialized] = useState(false);
-  const [saveStatus, setSaveStatus] = useState<"idle" | "saving" | "saved">("idle");
+  const [saveDrafts, setSaveDrafts] = useState(true);
+  const [saveStatus, setSaveStatus] = useState<"idle" | "unavailable" | "saved">("idle");
   const [clearModalOpen, setClearModalOpen] = useState(false);
   const [clearedMessage, setClearedMessage] = useState<string | null>(null);
 
@@ -72,91 +66,90 @@ export function WritingEditor({
   // Crisis detection state
   const [crisisMessage, setCrisisMessage] = useState<string | null>(null);
 
+  const lastDraft = useRef<WritingDraft | null>(null);
+  const submissionPending = useRef(false);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 
-  // Load draft from localStorage on mount
+  // Read the previous draft after hydration, before enabling edits.
   useEffect(() => {
-    try {
-      if (typeof window !== "undefined") {
-        const saved = localStorage.getItem(DRAFT_STORAGE_KEY);
-        if (saved) {
-          const parsed: WritingDraft = JSON.parse(saved);
-          if (
-            parsed &&
-            typeof parsed.content === "string" &&
-            parsed.content.trim().length > 0
-          ) {
-            setContent(parsed.content);
-            if (parsed.category) {
-              setCategory(parsed.category);
-            }
-            setSaveStatus("saved");
-          }
-        }
+    const frame = requestAnimationFrame(() => {
+      try {
+        const enabled = draftsEnabled(localStorage);
+        setSaveDrafts(enabled);
+        if (!enabled) return;
+        const draft = readDraft(localStorage);
+        lastDraft.current = draft;
+        if (!draft) return;
+        setContent(draft.content);
+        if (CATEGORIES.some(({ id }) => id === draft.category)) setCategory(draft.category);
+        setSaveStatus("saved");
+      } catch {
+        setSaveStatus("unavailable");
+      } finally {
+        setIsInitialized(true);
       }
-    } catch (err) {
-      console.error("Failed to load draft:", err);
-    } finally {
-      setIsInitialized(true);
-    }
+    });
+    const onStorage = (event: StorageEvent) => {
+      if (event.key === DRAFT_PREFERENCE_KEY && event.newValue === "on") return;
+      if (event.key !== DRAFT_STORAGE_KEY && event.key !== DRAFT_PREFERENCE_KEY && event.key !== null) return;
+      // Never opt private writing back into storage from a different tab.
+      setSaveDrafts(false);
+      setSaveStatus("idle");
+    };
+    window.addEventListener("storage", onStorage);
+    return () => { cancelAnimationFrame(frame); window.removeEventListener("storage", onStorage); };
   }, []);
 
-  // Automatically persist draft with debounce as user writes
-  useEffect(() => {
-    if (!isInitialized) return;
-
-    if (content.trim().length === 0) {
-      try {
-        if (typeof window !== "undefined") {
-          localStorage.removeItem(DRAFT_STORAGE_KEY);
-        }
-      } catch (err) {
-        console.error("Failed to remove empty draft:", err);
-      }
-      setSaveStatus("idle");
-      return;
+  function persistDraft(nextContent: string, nextCategory: string) {
+    if (!saveDrafts) return true;
+    try {
+      if (!draftMatches(localStorage, lastDraft.current) || !draftsEnabled(localStorage)) { setSaveDrafts(false); setSaveStatus("idle"); return true; }
+      writeDraft(localStorage, { content: nextContent, category: nextCategory });
+      lastDraft.current = nextContent ? { content: nextContent, category: nextCategory } : null;
+      setSaveStatus(nextContent === "" ? "idle" : "saved");
+      return true;
+    } catch {
+      setSaveStatus("unavailable");
+      return false;
     }
+  }
 
-    setSaveStatus("saving");
-
-    const timer = setTimeout(() => {
-      try {
-        if (typeof window !== "undefined") {
-          const draft: WritingDraft = {
-            content,
-            category,
-            savedAt: Date.now(),
-          };
-          localStorage.setItem(DRAFT_STORAGE_KEY, JSON.stringify(draft));
-          setSaveStatus("saved");
-        }
-      } catch (err) {
-        console.error("Failed to save draft:", err);
+  function changeDraftPreference(enabled: boolean) {
+    try {
+      if (readDraft(localStorage) && !draftMatches(localStorage, lastDraft.current)) {
+        setSaveDrafts(false);
         setSaveStatus("idle");
+        setError("Another tab saved a different draft. Copy your writing before reloading to see it.");
+        return;
       }
-    }, 450);
-
-    return () => clearTimeout(timer);
-  }, [content, category, isInitialized]);
+      setDraftPreference(localStorage, enabled);
+      setSaveDrafts(enabled);
+      if (enabled) writeDraft(localStorage, { content, category });
+      lastDraft.current = enabled && content ? { content, category } : null;
+      setSaveStatus(enabled && content ? "saved" : "idle");
+      setError(null);
+    } catch {
+      setSaveStatus("unavailable");
+      setError("Your browser could not update draft storage. Please check your browser settings before writing private information.");
+    }
+  }
 
   // Auto-expand textarea naturally as content grows
-  const adjustHeight = () => {
+  useEffect(() => {
     const textarea = textareaRef.current;
     if (textarea) {
       textarea.style.height = "auto";
       const minHeight = isStandalonePage ? 240 : 170;
-      textarea.style.height = `${Math.max(minHeight, textarea.scrollHeight)}px`;
+      textarea.style.height = `${Math.min(640, Math.max(minHeight, textarea.scrollHeight))}px`;
     }
-  };
-
-  useEffect(() => {
-    adjustHeight();
   }, [content, isStandalonePage]);
 
+  const draftMayNeedSupport = mayExpressPersonalDistress(content);
   const isTooShort = content.trim().length < 3;
   const isOverCeiling = content.length > TECHNICAL_SAFETY_CEILING;
 
   const handleSubmit = async () => {
+    if (submissionPending.current) return;
     if (isTooShort) {
       setError("Please write at least a few words to share.");
       return;
@@ -168,6 +161,7 @@ export function WritingEditor({
       return;
     }
 
+    submissionPending.current = true;
     setSubmitting(true);
     setError(null);
 
@@ -187,40 +181,34 @@ export function WritingEditor({
         throw new Error(data.error || "Failed to share thought.");
       }
 
-      // Success - clear draft from localStorage
-      try {
-        if (typeof window !== "undefined") {
-          localStorage.removeItem(DRAFT_STORAGE_KEY);
-        }
-      } catch (err) {
-        console.error("Failed to clear submitted draft:", err);
+      if (!persistDraft("", initialCategory)) {
+        setError("Your thought was received, but a copy may still be saved in this browser.");
       }
-      setSaveStatus("idle");
+      setContent("");
+      setCategory(initialCategory);
+      setClearedMessage(null);
 
       setDeletionToken(data.deletionToken);
       setIsHeld(data.status === "held");
-      if (data.crisisDetected && data.crisisMessage) {
-        setCrisisMessage(data.crisisMessage);
-      }
+      setCrisisMessage(data.crisisDetected ? data.crisisMessage : null);
       setSuccessModalOpen(true);
       onSuccess?.();
-    } catch (err: any) {
-      setError(err.message || "An unexpected error occurred.");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "An unexpected error occurred.");
     } finally {
+      submissionPending.current = false;
       setSubmitting(false);
     }
   };
 
   const handleConfirmClear = () => {
-    setContent("");
-    try {
-      if (typeof window !== "undefined") {
-        localStorage.removeItem(DRAFT_STORAGE_KEY);
-      }
-    } catch (err) {
-      console.error("Failed to clear draft storage:", err);
+    if (!persistDraft("", initialCategory)) {
+      setClearModalOpen(false);
+      setError("Your browser could not remove the saved draft. Your writing is still here.");
+      return;
     }
-    setSaveStatus("idle");
+    setContent("");
+    setCategory(initialCategory);
     setClearModalOpen(false);
     setError(null);
     setCrisisMessage(null);
@@ -229,22 +217,9 @@ export function WritingEditor({
     );
   };
 
-  const handleReset = () => {
-    setContent("");
-    setCategory("unspoken");
+  const closeSuccess = () => {
     setSuccessModalOpen(false);
     setDeletionToken("");
-    setError(null);
-    setCrisisMessage(null);
-    setClearedMessage(null);
-    try {
-      if (typeof window !== "undefined") {
-        localStorage.removeItem(DRAFT_STORAGE_KEY);
-      }
-    } catch (err) {
-      console.error("Failed to reset draft storage:", err);
-    }
-    setSaveStatus("idle");
   };
 
   return (
@@ -264,12 +239,9 @@ export function WritingEditor({
             </p>
           </div>
 
-          <div className="flex items-center gap-2 self-start sm:self-center">
-            {saveStatus === "saving" && (
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-bg-elevated border border-border-subtle text-[11px] text-text-muted animate-in fade-in duration-150">
-                <Loader2 className="w-3 h-3 animate-spin text-terracotta" />
-                <span>Saving draft...</span>
-              </span>
+          <div className="flex flex-wrap items-center gap-2 self-start sm:self-center">
+            {saveStatus === "unavailable" && (
+              <span role="status" className="text-xs text-text-secondary">Draft storage unavailable</span>
             )}
             {saveStatus === "saved" && content.trim().length > 0 && (
               <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-sage-muted/30 border border-sage/20 text-[11px] text-sage animate-in fade-in duration-150">
@@ -279,14 +251,14 @@ export function WritingEditor({
             )}
             <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-bg-elevated border border-border-subtle text-xs text-text-secondary">
               <ShieldCheck className="w-3.5 h-3.5 text-sage shrink-0" />
-              <span>Completely anonymous</span>
+              <span>No account required</span>
             </div>
           </div>
         </div>
 
         {/* Compassionate post-clearing message */}
         {clearedMessage && (
-          <div className="mb-5 p-4 rounded-2xl bg-terracotta-muted/30 border border-terracotta/20 text-xs sm:text-sm text-text-secondary flex items-start justify-between gap-3 animate-in fade-in duration-200">
+          <div role="status" className="mb-5 p-4 rounded-2xl bg-terracotta-muted/30 border border-terracotta/20 text-xs sm:text-sm text-text-secondary flex items-start justify-between gap-3 animate-in fade-in duration-200">
             <div className="flex items-start gap-2.5">
               <Heart className="w-4 h-4 text-terracotta shrink-0 mt-0.5" />
               <p className="leading-relaxed font-serif italic text-text-primary/90">
@@ -305,13 +277,13 @@ export function WritingEditor({
         )}
 
         {/* Crisis Support Banner if detected */}
-        {crisisMessage && (
-          <CrisisSupportBanner message={crisisMessage} className="mb-6" />
+        {(crisisMessage || draftMayNeedSupport) && (
+          <CrisisSupportBanner message={crisisMessage || undefined} className="mb-6" />
         )}
 
         {/* Error notification */}
         {error && (
-          <div className="mb-5 p-3.5 rounded-xl bg-red-500/10 border border-red-500/25 text-xs text-red-400 flex items-start gap-2.5">
+          <div role="alert" className="mb-5 p-3.5 rounded-xl bg-red-500/10 border border-red-500/25 text-xs text-red-400 flex items-start gap-2.5">
             <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
             <p className="leading-relaxed">{error}</p>
           </div>
@@ -327,7 +299,9 @@ export function WritingEditor({
               <button
                 key={cat.id}
                 type="button"
-                onClick={() => setCategory(cat.id)}
+                aria-pressed={category === cat.id}
+                disabled={!isInitialized || submitting}
+                onClick={() => { setCategory(cat.id); persistDraft(content, cat.id); }}
                 className={`px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors cursor-pointer ${
                   category === cat.id
                     ? "bg-terracotta-muted border-terracotta text-terracotta font-semibold"
@@ -344,19 +318,28 @@ export function WritingEditor({
         <div className="space-y-2.5 mb-5">
           <textarea
             ref={textareaRef}
+            id="writing-area"
+            aria-label="Write a thought"
+            aria-describedby="draft-note"
+            readOnly={!isInitialized || submitting}
             value={content}
             onChange={(e) => {
               setContent(e.target.value);
+              persistDraft(e.target.value, category);
               if (error) setError(null);
               if (clearedMessage) setClearedMessage(null);
             }}
             placeholder="What's been on your mind lately? Write as much as you need, in your own time..."
             rows={isStandalonePage ? 10 : 7}
-            className="w-full rounded-2xl bg-input-bg border border-border-subtle focus:border-terracotta p-4 sm:p-5 text-base sm:text-lg font-serif text-text-primary placeholder:font-sans placeholder:text-text-muted placeholder:text-sm focus:outline-none transition-colors resize-none leading-relaxed overflow-hidden"
+            className="w-full scroll-mt-24 rounded-2xl bg-input-bg border border-border-subtle focus:border-terracotta p-4 sm:p-5 text-base sm:text-lg font-serif text-text-primary placeholder:font-sans placeholder:text-text-muted placeholder:text-sm focus:outline-none transition-colors resize-none leading-relaxed overflow-y-auto"
           />
 
           {/* Quiet footer notes - No visible restrictive character counter */}
-          <div className="flex items-center justify-between text-xs text-text-muted px-1">
+          <label className="flex items-center gap-2 text-xs text-text-secondary px-1">
+            <input type="checkbox" checked={saveDrafts} disabled={!isInitialized || submitting} onChange={(event) => changeDraftPreference(event.target.checked)} className="accent-terracotta" />
+            Save drafts on this device
+          </label>
+          <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-text-muted px-1">
             <Link
               href="/guidelines"
               className="hover:text-text-secondary inline-flex items-center gap-1.5 transition-colors"
@@ -365,8 +348,8 @@ export function WritingEditor({
               <span>Community guidelines</span>
             </Link>
 
-            <span className="text-xs text-text-muted">
-              Preserving formatting &amp; paragraphs
+            <span id="draft-note" className="text-xs text-text-muted">
+              {saveStatus === "unavailable" ? "Draft storage is unavailable. Copy your writing before leaving." : saveDrafts ? "Drafts are saved in this browser and may be visible to anyone using it." : "Saving is off for this editor. Copy your writing before leaving."}
             </span>
           </div>
         </div>
@@ -374,10 +357,11 @@ export function WritingEditor({
         {/* Footer Actions with Clear/Leave Option */}
         <div className="pt-2 flex flex-col sm:flex-row items-center justify-between gap-4">
           <div className="flex items-center gap-4 text-xs text-text-muted">
-            <span>Your identity stays hidden. You receive a private deletion key.</span>
+            <span>Sharing sends your writing for publication or review.</span>
             {content.length > 0 && (
               <button
                 type="button"
+                disabled={submitting}
                 onClick={() => setClearModalOpen(true)}
                 className="inline-flex items-center gap-1 text-text-secondary hover:text-text-primary underline cursor-pointer"
                 title="Clear current draft"
@@ -391,7 +375,7 @@ export function WritingEditor({
           <button
             type="button"
             onClick={handleSubmit}
-            disabled={submitting || isTooShort || isOverCeiling}
+            disabled={!isInitialized || submitting || isTooShort || isOverCeiling}
             className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl text-xs font-semibold tracking-wide uppercase bg-terracotta text-bg-primary hover:bg-terracotta-hover transition-all duration-150 disabled:opacity-40 disabled:cursor-not-allowed shadow-sm active:scale-[0.98] cursor-pointer shrink-0"
           >
             {submitting ? (
@@ -402,7 +386,7 @@ export function WritingEditor({
             ) : (
               <>
                 <Send className="w-4 h-4" />
-                <span>Share anonymously</span>
+                <span>Share thought</span>
               </>
             )}
           </button>
@@ -417,13 +401,13 @@ export function WritingEditor({
       />
 
       {/* Success Modal */}
-      <SuccessModal
+      {successModalOpen && <SuccessModal
         isOpen={successModalOpen}
         deletionToken={deletionToken}
         isHeld={isHeld}
-        onClose={() => setSuccessModalOpen(false)}
-        onReset={handleReset}
-      />
+        onClose={closeSuccess}
+        onReset={() => { closeSuccess(); requestAnimationFrame(() => textareaRef.current?.focus()); }}
+      />}
     </>
   );
 }

@@ -1,5 +1,7 @@
+import { consumeRequestBudget } from "@/lib/requestRateLimit";
+import { readJsonObject, InvalidRequest } from "@/lib/requestValidation";
 import { NextRequest, NextResponse } from "next/server";
-import { checkAdminPasscode, generateAdminToken, COOKIE_NAME, isUserAdmin } from "@/lib/adminAuth";
+import { ADMIN_SESSION_SECONDS, checkAdminPasscode, generateAdminToken, COOKIE_NAME, isUserAdmin } from "@/lib/adminAuth";
 
 export async function GET() {
   const isAdmin = await isUserAdmin();
@@ -8,7 +10,10 @@ export async function GET() {
 
 export async function POST(request: NextRequest) {
   try {
-    const { passcode } = await request.json();
+    if ((await consumeRequestBudget("admin:login", 20, 60_000)).limited) {
+      return NextResponse.json({ error: "Please wait before trying again." }, { status: 429 });
+    }
+    const { passcode } = await readJsonObject(request);
 
     if (!passcode || !checkAdminPasscode(passcode)) {
       return NextResponse.json(
@@ -26,14 +31,14 @@ export async function POST(request: NextRequest) {
     response.cookies.set(COOKIE_NAME, token, {
       httpOnly: true,
       secure: process.env.NODE_ENV === "production",
-      sameSite: "lax",
+      sameSite: "strict",
       path: "/",
-      maxAge: 60 * 60 * 24, // 24 hours
+      maxAge: ADMIN_SESSION_SECONDS,
     });
 
     return response;
-  } catch (err: any) {
-    console.error("Admin auth error:", err);
+  } catch (err) {
+    if (err instanceof InvalidRequest) return NextResponse.json({ error: err.message }, { status: err.status });
     return NextResponse.json(
       { error: "Authentication failed." },
       { status: 500 }
