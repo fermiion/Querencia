@@ -38,7 +38,7 @@ export default function GuidelinesPage() {
           </h1>
 
           <p className="text-sm sm:text-base text-text-secondary max-w-xl mx-auto font-light leading-relaxed">
-            UnSpoken exists to preserve a quiet, tender space. To protect that sanctuary, we ask
+            Querencia exists to preserve a quiet, tender space. To protect that sanctuary, we ask
             everyone who steps inside to honour these principles.
           </p>
         </div>

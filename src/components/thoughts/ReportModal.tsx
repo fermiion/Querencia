@@ -79,7 +79,7 @@ export function ReportModal({ thoughtId, isOpen, onClose }: ReportModalProps) {
               Report Submitted Discreetly
             </h3>
             <p className="text-sm text-text-secondary">
-              Thank you for keeping UnSpoken a safe and compassionate space. Your report is in the moderation queue.
+              Thank you for keeping Querencia a safe and compassionate space. Your report is in the moderation queue.
             </p>
           </div>
         ) : (

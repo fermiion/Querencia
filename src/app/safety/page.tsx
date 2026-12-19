@@ -96,10 +96,10 @@ export default function SafetyPage() {
         <div className="rounded-2xl bg-amber-500/10 border border-amber-500/25 p-6 sm:p-7 text-text-primary space-y-3">
           <div className="flex items-center gap-2 text-amber-500 font-medium">
             <AlertCircle className="w-5 h-5 shrink-0" />
-            <h2 className="font-serif text-lg">Important Notice: What UnSpoken Is and Is Not</h2>
+            <h2 className="font-serif text-lg">Important Notice: What Querencia Is and Is Not</h2>
           </div>
           <p className="text-xs sm:text-sm text-text-secondary leading-relaxed">
-            UnSpoken is a quiet peer-expression platform for anonymous thoughts.{" "}
+            Querencia is a quiet peer-expression platform for anonymous thoughts.{" "}
             <strong>It is not a crisis center, healthcare provider, or therapy substitute.</strong>{" "}
             We cannot provide real-time clinical monitoring, emergency intervention, or guarantee
             that every distress signal will be caught automatically. If you are struggling, please

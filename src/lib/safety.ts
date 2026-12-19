@@ -110,7 +110,7 @@ export function evaluateThoughtSafety(content: string): ModerationResult {
         allowed: false,
         status: "blocked",
         crisisDetected: false,
-        reason: "Content encouraging harm to self or others is strictly prohibited on UnSpoken.",
+        reason: "Content encouraging harm to self or others is strictly prohibited on Querencia.",
       };
     }
   }

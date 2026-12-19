@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Logo } from "@/components/common/Logo";
 
-export const metadata: Metadata = { title: "Take a break — UnSpoken" };
+export const metadata: Metadata = { title: "Take a break — Querencia" };
 
 export default function PausePage() {
   return (

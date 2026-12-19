@@ -21,7 +21,7 @@ export default function PrivacyPage() {
           </h1>
 
           <p className="text-sm sm:text-base text-text-secondary max-w-xl mx-auto font-light leading-relaxed">
-            Privacy is the foundation of UnSpoken. We do not monetize your emotions, harvest your
+            Privacy is the foundation of Querencia. We do not monetize your emotions, harvest your
             identity, or build advertising dossiers on your vulnerabilities.
           </p>
         </div>

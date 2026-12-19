@@ -112,7 +112,7 @@ export function DeleteModal({
                 id="deletion-key"
                 value={token}
                 onChange={(e) => setToken(e.target.value)}
-                placeholder="e.g. unspoken-del-..."
+                placeholder="e.g. querencia-del-..."
                 className="w-full rounded-lg bg-input-bg border border-border-subtle p-3 text-sm text-text-primary font-mono placeholder:font-sans placeholder:text-text-muted focus:outline-none focus:border-terracotta"
                 autoFocus
               />

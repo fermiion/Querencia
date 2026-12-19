@@ -91,7 +91,7 @@ export function Logo({
         <span
           className={`font-brand tracking-tight font-medium text-text-primary ${textSize} transition-colors duration-200`}
         >
-          UnSpoken<span className="text-terracotta">.</span>
+          Querencia<span className="text-terracotta">.</span>
         </span>
       )}
     </div>
@@ -102,7 +102,7 @@ export function Logo({
       <Link
         href={href}
         className="focus:outline-none focus-visible:ring-2 focus-visible:ring-terracotta rounded-lg inline-flex items-center"
-        aria-label="UnSpoken - Return to home"
+        aria-label="Querencia - Return to home"
       >
         {content}
       </Link>

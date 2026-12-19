@@ -21,7 +21,7 @@ export function Footer() {
               &ldquo;Even silence deserves to be heard.&rdquo;
             </p>
             <p className="text-sm text-text-secondary max-w-md leading-relaxed">
-              UnSpoken is a quiet digital haven for thoughts, struggles, and reflections left
+              Querencia is a quiet digital haven for thoughts, struggles, and reflections left
               unshared. No profiles, no public identities, and no judgment.
             </p>
 
@@ -129,7 +129,7 @@ export function Footer() {
         {/* Bottom Bar */}
         <div className="mt-14 pt-8 border-t border-border-subtle flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-text-muted">
           <p>
-            © 2026 UnSpoken. A place for everything left unsaid.
+            © 2026 Querencia. A place for everything left unsaid.
           </p>
           <p className="text-center sm:text-right">
             If you are in immediate emotional crisis, please contact Tele-MANAS at{" "}

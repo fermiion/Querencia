@@ -1,5 +1,5 @@
 /**
- * UnSpoken Full-Stack Verification Test Suite
+ * Querencia Full-Stack Verification Test Suite
  */
 
 import { thoughtPreview, mayDiscussSensitiveTopics, mayExpressPersonalDistress } from "../src/lib/readingComfort";
@@ -17,7 +17,7 @@ async function runTests() {
   const { ThoughtService } = await import("../src/lib/services/thoughtService");
   const { consumeRequestBudget } = await import("../src/lib/requestRateLimit");
   console.log("=================================================");
-  console.log("   UnSpoken Comprehensive Verification Suite     ");
+  console.log("   Querencia Comprehensive Verification Suite     ");
   console.log("=================================================\n");
 
   let passed = 0;
@@ -61,7 +61,7 @@ async function runTests() {
   assert(hash1 === hash2, "Content hashes match despite whitespace differences");
 
   const token = generateDeletionToken();
-  assert(token.startsWith("unspoken-del-") && token.length > 20, "Deletion token has correct prefix and length");
+  assert(token.startsWith("querencia-del-") && token.length > 20, "Deletion token has correct prefix and length");
   const tokenHash = hashDeletionToken(token);
   assert(verifyDeletionToken(token, tokenHash), "Cryptographic deletion token verifies against SHA-256 hash");
   assert(!verifyDeletionToken("wrong-token", tokenHash), "Rejects invalid deletion token");
@@ -217,7 +217,7 @@ async function runTests() {
   assert(!(await ThoughtService.resolveReport({ reportId: unknown, action: "dismiss" })).success, "Resolving a nonexistent report returns failure");
   const heldQueue = (await ThoughtService.getModerationQueue()).heldThoughts.find(t => t.id === held.thought.id);
   assert(Boolean(heldQueue) && !("deletion_token_hash" in heldQueue!), "Moderator queue omits deletion credentials");
-  assert(!(await ThoughtService.deleteByToken("unspoken-del-" + "0".repeat(32))).success, "Unknown deletion key cannot remove anything");
+  assert(!(await ThoughtService.deleteByToken("querencia-del-" + "0".repeat(32))).success, "Unknown deletion key cannot remove anything");
   assert((await ThoughtService.deleteByToken(held.deletionToken)).success, "A held thought can be deleted using only the author key");
   assert(!(await ThoughtService.deleteByToken(held.deletionToken)).success, "Deletion key cannot be used again after removal");
   assert(evaluateThoughtSafety("My email is person@example.com").status === "held", "Obvious contact data is held for review");

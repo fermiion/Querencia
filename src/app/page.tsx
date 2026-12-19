@@ -260,7 +260,7 @@ export default function HomePage() {
 
             <p className="text-text-secondary text-base sm:text-lg leading-relaxed font-light max-w-3xl">
               Most of the internet forces you to build an identity, cultivate a brand, and
-              defend your vulnerabilities. UnSpoken is the antithesis of that noise. Here, you
+              defend your vulnerabilities. Querencia is the antithesis of that noise. Here, you
               can lay your burdens down, knowing strangers will read with quiet empathy, and
               move on without demanding anything in return.
             </p>
@@ -302,7 +302,7 @@ export default function HomePage() {
                   </div>
                 </div>
                 <span className="text-xs font-serif italic text-text-muted select-none self-start sm:self-auto">
-                  UnSpoken Sanctuary
+                  Querencia Sanctuary
                 </span>
               </div>
 
@@ -343,7 +343,7 @@ export default function HomePage() {
                     With quiet warmth and gentle care,
                   </p>
                   <p className="font-serif text-base sm:text-lg font-medium text-terracotta">
-                    UnSpoken
+                    Querencia
                   </p>
                 </div>
                 <p className="text-xs text-text-muted font-sans font-light">
@@ -368,7 +368,7 @@ export default function HomePage() {
               </h2>
 
               <p className="text-sm sm:text-base text-text-secondary max-w-xl mx-auto leading-relaxed">
-                UnSpoken is a quiet listening room for peer expression, not a clinical healthcare
+                Querencia is a quiet listening room for peer expression, not a clinical healthcare
                 provider or emergency service. If you are experiencing overwhelming emotional pain
                 or a crisis, professional human help is available right now.
               </p>

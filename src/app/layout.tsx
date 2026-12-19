@@ -3,7 +3,7 @@ import { ThemeProvider } from "@/context/ThemeContext";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "UnSpoken — A place for everything left unsaid",
+  title: "Querencia — A place for everything left unsaid",
   description:
     "A place to write about what you are carrying, with optional public sharing and no reader accounts.",
   icons: {

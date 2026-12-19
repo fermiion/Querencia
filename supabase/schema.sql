@@ -1,5 +1,5 @@
 -- ====================================================================
--- UnSpoken — PostgreSQL Database Schema for Supabase
+-- Querencia — PostgreSQL Database Schema for Supabase
 -- A place for everything left unsaid.
 -- ====================================================================
 

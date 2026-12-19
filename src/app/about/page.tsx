@@ -51,12 +51,12 @@ export default function AboutPage() {
             &ldquo;Even silence deserves to be heard.&rdquo;
           </p>
           <p className="text-sm sm:text-base text-text-secondary max-w-xl mx-auto font-light leading-relaxed">
-            UnSpoken was conceived as a digital sanctuary: a quiet room where the heavy,
+            Querencia was conceived as a digital sanctuary: a quiet room where the heavy,
             complicated, and unshared corners of human life can be laid down safely.
           </p>
         </div>
 
-        {/* Why UnSpoken Exists */}
+        {/* Why Querencia Exists */}
         <section className="rounded-3xl bg-bg-surface border border-border-subtle p-8 sm:p-12 space-y-6">
           <span className="text-xs font-semibold uppercase tracking-wider text-sage">
             The Purpose
@@ -75,7 +75,7 @@ export default function AboutPage() {
               symptoms to be triaged rather than feelings to be felt.
             </p>
             <p>
-              UnSpoken occupies the quiet ground between both worlds. It is neither a popularity
+              Querencia occupies the quiet ground between both worlds. It is neither a popularity
               contest nor a medical facility. It is simply a communal listening room where
               someone in one corner of the world can read what someone in another corner wrote at
               3:00 AM and softly think: <em>&ldquo;I understand. You are not alone.&rdquo;</em>
@@ -90,7 +90,7 @@ export default function AboutPage() {
               Guiding Ethos
             </span>
             <h2 className="font-serif text-3xl font-normal text-text-primary">
-              The Five Principles of UnSpoken
+              The Five Principles of Querencia
             </h2>
           </div>
 

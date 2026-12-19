@@ -29,7 +29,7 @@ try {
     await editor.fill(draft);
     await button("Share thought").click();
     const dialog = page.getByRole("dialog");
-    const token = await dialog.getByText(/^unspoken-del-[a-f0-9]{32}$/).innerText();
+    const token = await dialog.getByText(/^querencia-del-[a-f0-9]{32}$/).innerText();
     await dialog.getByRole("link", { name: "remove your thought" }).click();
     await page.getByLabel("Private deletion key").fill(token);
     await page.getByRole("main").getByRole("checkbox").check();

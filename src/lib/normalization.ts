@@ -36,11 +36,11 @@ export function computeContentHash(text: string): string {
 
 /**
  * Generates a secure, random deletion credential for anonymous authors.
- * Example format: unspoken-del-8f2a9c14b7e802
+ * Example format: querencia-del-8f2a9c14b7e802
  */
 export function generateDeletionToken(): string {
   const randomBytes = crypto.randomBytes(16).toString("hex");
-  return `unspoken-del-${randomBytes}`;
+  return `querencia-del-${randomBytes}`;
 }
 
 /**

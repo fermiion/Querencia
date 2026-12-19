@@ -57,7 +57,7 @@ export default function RemovePage() {
             <label className="flex items-start gap-3 text-sm text-text-secondary">
               <input type="checkbox" checked={confirmed} onChange={(event) => setConfirmed(event.target.checked)}
                 disabled={pending} className="mt-1 accent-terracotta" />
-              <span>I understand that this removes my thought from UnSpoken. Copies made by readers or retained in backups may still exist.</span>
+              <span>I understand that this removes my thought from Querencia. Copies made by readers or retained in backups may still exist.</span>
             </label>
             <button type="submit" disabled={!confirmed || !key.trim() || pending}
               className="w-full rounded-xl bg-terracotta text-bg-primary font-semibold py-3 disabled:opacity-50">

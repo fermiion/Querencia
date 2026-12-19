@@ -14,7 +14,7 @@ export async function POST(request: NextRequest) {
       return respond({ error: "Please wait before trying again." }, 429);
     }
     const { deletionToken } = await readJsonObject(request);
-    if (typeof deletionToken !== "string" || !/^unspoken-del-[a-f0-9]{32}$/.test(deletionToken.trim())) {
+    if (typeof deletionToken !== "string" || !/^(?:querencia|unspoken)-del-[a-f0-9]{32}$/.test(deletionToken.trim())) {
       return respond({ error: "Please check the format of your deletion key." }, 400);
     }
     const result = await ThoughtService.deleteByToken(deletionToken);
