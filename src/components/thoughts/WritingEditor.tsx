@@ -22,33 +22,22 @@ import {
 } from "lucide-react";
 
 interface WritingEditorProps {
-  initialCategory?: string;
   isStandalonePage?: boolean;
   className?: string;
   onSuccess?: () => void;
 }
 
-const CATEGORIES = [
-  { id: "querencia", label: "Querencia Thoughts" },
-  { id: "loneliness", label: "Loneliness" },
-  { id: "relationships", label: "Relationships" },
-  { id: "life", label: "Life" },
-  { id: "personal-growth", label: "Personal Growth" },
-  { id: "things-left-unsaid", label: "Things Left Unsaid" },
-  { id: "hope", label: "Hope" },
-];
+const DEFAULT_CATEGORY = "querencia";
 
 // Generous technical safety ceiling (100,000 characters) - not displayed to users
 const TECHNICAL_SAFETY_CEILING = 100000;
 
 export function WritingEditor({
-  initialCategory = "querencia",
   isStandalonePage = false,
   className = "",
   onSuccess,
 }: WritingEditorProps) {
   const [content, setContent] = useState("");
-  const [category, setCategory] = useState(initialCategory);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -83,7 +72,6 @@ export function WritingEditor({
         lastDraft.current = draft;
         if (!draft) return;
         setContent(draft.content);
-        if (CATEGORIES.some(({ id }) => id === draft.category)) setCategory(draft.category);
         setSaveStatus("saved");
       } catch {
         setSaveStatus("unavailable");
@@ -102,12 +90,12 @@ export function WritingEditor({
     return () => { cancelAnimationFrame(frame); window.removeEventListener("storage", onStorage); };
   }, []);
 
-  function persistDraft(nextContent: string, nextCategory: string) {
+  function persistDraft(nextContent: string) {
     if (!saveDrafts) return true;
     try {
       if (!draftMatches(localStorage, lastDraft.current) || !draftsEnabled(localStorage)) { setSaveDrafts(false); setSaveStatus("idle"); return true; }
-      writeDraft(localStorage, { content: nextContent, category: nextCategory });
-      lastDraft.current = nextContent ? { content: nextContent, category: nextCategory } : null;
+      writeDraft(localStorage, { content: nextContent, category: DEFAULT_CATEGORY });
+      lastDraft.current = nextContent ? { content: nextContent, category: DEFAULT_CATEGORY } : null;
       setSaveStatus(nextContent === "" ? "idle" : "saved");
       return true;
     } catch {
@@ -126,8 +114,8 @@ export function WritingEditor({
       }
       setDraftPreference(localStorage, enabled);
       setSaveDrafts(enabled);
-      if (enabled) writeDraft(localStorage, { content, category });
-      lastDraft.current = enabled && content ? { content, category } : null;
+      if (enabled) writeDraft(localStorage, { content, category: DEFAULT_CATEGORY });
+      lastDraft.current = enabled && content ? { content, category: DEFAULT_CATEGORY } : null;
       setSaveStatus(enabled && content ? "saved" : "idle");
       setError(null);
     } catch {
@@ -173,7 +161,6 @@ export function WritingEditor({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           content: content.trim(),
-          category,
         }),
       });
 
@@ -183,11 +170,10 @@ export function WritingEditor({
         throw new Error(data.error || "Failed to share thought.");
       }
 
-      if (!persistDraft("", initialCategory)) {
+      if (!persistDraft("")) {
         setError("Your thought was received, but a copy may still be saved in this browser.");
       }
       setContent("");
-      setCategory(initialCategory);
       setClearedMessage(null);
 
       setDeletionToken(data.deletionToken);
@@ -204,13 +190,12 @@ export function WritingEditor({
   };
 
   const handleConfirmClear = () => {
-    if (!persistDraft("", initialCategory)) {
+    if (!persistDraft("")) {
       setClearModalOpen(false);
       setError("Your browser could not remove the saved draft. Your writing is still here.");
       return;
     }
     setContent("");
-    setCategory(initialCategory);
     setClearModalOpen(false);
     setError(null);
     setCrisisMessage(null);
@@ -291,31 +276,6 @@ export function WritingEditor({
           </div>
         )}
 
-        {/* Category Selector */}
-        <div className="mb-5">
-          <label className="block text-xs font-semibold uppercase tracking-wider text-text-muted mb-2.5">
-            Theme (optional)
-          </label>
-          <div className="flex flex-wrap gap-2">
-            {CATEGORIES.map((cat) => (
-              <button
-                key={cat.id}
-                type="button"
-                aria-pressed={category === cat.id}
-                disabled={!isInitialized || submitting}
-                onClick={() => { setCategory(cat.id); persistDraft(content, cat.id); }}
-                className={`px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors cursor-pointer ${
-                  category === cat.id
-                    ? "bg-terracotta-muted border-terracotta text-terracotta font-semibold"
-                    : "bg-bg-elevated/50 border-border-subtle text-text-secondary hover:border-border-strong hover:text-text-primary"
-                }`}
-              >
-                {cat.label}
-              </button>
-            ))}
-          </div>
-        </div>
-
         {/* Journal Writing Textarea with Auto-Expansion */}
         <div className="space-y-2.5 mb-5">
           <textarea
@@ -327,7 +287,7 @@ export function WritingEditor({
             value={content}
             onChange={(e) => {
               setContent(e.target.value);
-              persistDraft(e.target.value, category);
+              persistDraft(e.target.value);
               if (error) setError(null);
               if (clearedMessage) setClearedMessage(null);
             }}
