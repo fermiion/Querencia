@@ -28,7 +28,7 @@ interface CategoryMeta {
 
 const CATEGORIES: CategoryMeta[] = [
   { id: "all", label: "All Reflections", icon: Compass },
-  { id: "unspoken", label: "Unspoken Thoughts", icon: Sparkles },
+  { id: "querencia", label: "Querencia Thoughts", icon: Sparkles },
   { id: "loneliness", label: "Loneliness", icon: Moon },
   { id: "relationships", label: "Relationships", icon: Heart },
   { id: "life", label: "Life", icon: Users },

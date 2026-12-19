@@ -18,7 +18,7 @@ if (new Set(secrets).size !== secrets.length) problems.push("Use independent sec
 if (Object.entries(env).some(([key, value]) => key.startsWith("NEXT_PUBLIC_") && secrets.includes(value))) {
   problems.push("A server secret appears in public configuration. Remove it and rotate the affected credential.");
 }
-if (env.UNSPOKEN_ALLOW_LOCAL_STORE === "1") problems.push("Disable the local store before launch.");
+if (env.QUERENCIA_ALLOW_LOCAL_STORE === "1") problems.push("Disable the local store before launch.");
 if (!env.TRUSTED_CLIENT_IP_HEADER) console.warn("Visitor rate limits are shared. Configure a proxy-overwritten single-IP header if available.");
 else if (!/^[a-z0-9-]+$/i.test(env.TRUSTED_CLIENT_IP_HEADER)) problems.push("Invalid proxy header name.");
 

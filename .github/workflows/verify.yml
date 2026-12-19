@@ -22,7 +22,7 @@ jobs:
         run: |
           npm install --prefix "$RUNNER_TEMP/browser" playwright@1.56.1
           "$RUNNER_TEMP/browser/node_modules/.bin/playwright" install --with-deps chromium
-          UNSPOKEN_ALLOW_LOCAL_STORE=1 node node_modules/next/dist/bin/next start --hostname 127.0.0.1 --port 3179 &
+          QUERENCIA_ALLOW_LOCAL_STORE=1 node node_modules/next/dist/bin/next start --hostname 127.0.0.1 --port 3179 &
           server=$!
           trap 'kill "$server"' EXIT
           curl --fail --retry 10 --retry-connrefused --retry-delay 1 http://127.0.0.1:3179/api/thoughts -o /dev/null

@@ -29,7 +29,7 @@ interface ThoughtCardProps {
 
 // Category labels
 const CATEGORY_MAP: Record<string, string> = {
-  unspoken: "Unspoken Thoughts",
+  querencia: "Querencia Thoughts",
   loneliness: "Loneliness",
   relationships: "Relationships",
   life: "Life",
@@ -159,7 +159,7 @@ export function ThoughtCard({
           <div className="flex flex-wrap items-center gap-2.5">
             <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-bg-elevated border border-border-subtle text-text-secondary text-xs font-medium">
               <Sparkles className="w-3 h-3 text-terracotta" />
-              <span>{CATEGORY_MAP[thought.category] || "Unspoken Thought"}</span>
+              <span>{CATEGORY_MAP[thought.category] || "Querencia Thought"}</span>
             </span>
 
             {thought.is_demonstration && (

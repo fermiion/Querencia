@@ -1,3 +1,4 @@
+import { LEGACY_NAMESPACE } from "../legacyStorage";
 import fs from "fs";
 import path from "path";
 import { supabaseServer, isSupabaseConfigured } from "../supabase";
@@ -65,17 +66,22 @@ interface LocalStore {
 
 // Local JSON File Path for persistent local development fallback
 const DATA_DIR = path.join(process.cwd(), ".data");
-const STORE_FILE = path.join(DATA_DIR, "unspoken-store.json");
+const STORE_FILE = path.join(DATA_DIR, "querencia-store.json");
 
 function ensureLocalStore(): LocalStore {
-  if (process.env.NODE_ENV === "production" && process.env.UNSPOKEN_ALLOW_LOCAL_STORE !== "1") {
+  if (process.env.NODE_ENV === "production" && process.env.QUERENCIA_ALLOW_LOCAL_STORE !== "1") {
     throw new Error("A production database is required. Local storage is disabled.");
   }
+  const previous = path.join(DATA_DIR, LEGACY_NAMESPACE + "-store.json");
+  if (!fs.existsSync(STORE_FILE) && fs.existsSync(previous)) fs.renameSync(previous, STORE_FILE);
   if (!fs.existsSync(STORE_FILE)) {
     return { thoughts: [], reports: [], moderationEvents: [] };
   }
   const store: LocalStore = JSON.parse(fs.readFileSync(STORE_FILE, "utf8"));
   store.thoughts = store.thoughts.filter((thought) => !thought.is_demonstration);
+  for (const thought of store.thoughts) {
+    if (thought.category === LEGACY_NAMESPACE) thought.category = "querencia";
+  }
   return store;
 }
 
@@ -154,7 +160,7 @@ export class ThoughtService {
     const deletionTokenHash = hashDeletionToken(deletionToken);
     const contentHash = computeContentHash(params.content);
     const now = new Date().toISOString();
-    const category = params.category || "unspoken";
+    const category = params.category || "querencia";
     const status = params.status || "published";
 
     if (isSupabaseConfigured && supabaseServer) {

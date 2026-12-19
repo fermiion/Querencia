@@ -12,7 +12,7 @@ CREATE TABLE IF NOT EXISTS public.thoughts (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     content TEXT NOT NULL CHECK (char_length(trim(content)) >= 3 AND char_length(content) <= 100000),
     content_hash TEXT NOT NULL,
-    category TEXT NOT NULL DEFAULT 'unspoken',
+    category TEXT NOT NULL DEFAULT 'querencia',
     status TEXT NOT NULL DEFAULT 'published' CHECK (status IN ('published', 'held', 'removed')),
     deletion_token_hash TEXT NOT NULL,
     is_duplicate_acknowledged BOOLEAN NOT NULL DEFAULT false,

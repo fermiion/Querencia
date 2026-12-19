@@ -7,7 +7,7 @@ import Link from "next/link";
 export default function GuidelinesPage() {
   const allowed = [
     "Raw, genuine emotional expressions of sadness, grief, confusion, or doubt.",
-    "Reflections on relationships, breakups, estrangements, and unspoken gratitude.",
+    "Reflections on relationships, breakups, estrangements, and gratitude left unsaid.",
     "Personal struggles with mental health and seeking empathy without fear of judgment.",
     "Hopes, private confessions, dreams you haven't dared to say out loud.",
     "Supportive, gentle reactions to strangers' stories.",

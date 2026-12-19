@@ -64,7 +64,7 @@ export async function POST(request: NextRequest) {
     const initialStatus = safety.status === "held" ? "held" : "published";
     const result = await ThoughtService.createThought({
       content: trimmedContent,
-      category: isThoughtCategory(category) ? category : "unspoken",
+      category: isThoughtCategory(category) ? category : "querencia",
       status: initialStatus,
     });
 

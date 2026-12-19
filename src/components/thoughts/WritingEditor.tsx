@@ -1,5 +1,6 @@
 "use client";
 
+import { migrateStorage } from "@/lib/legacyStorage";
 import React, { useState, useRef, useEffect } from "react";
 import Link from "next/link";
 import { type WritingDraft, draftMatches, DRAFT_STORAGE_KEY, readDraft, writeDraft, draftsEnabled, setDraftPreference, DRAFT_PREFERENCE_KEY } from "@/lib/writingDraft";
@@ -28,7 +29,7 @@ interface WritingEditorProps {
 }
 
 const CATEGORIES = [
-  { id: "unspoken", label: "Unspoken Thoughts" },
+  { id: "querencia", label: "Querencia Thoughts" },
   { id: "loneliness", label: "Loneliness" },
   { id: "relationships", label: "Relationships" },
   { id: "life", label: "Life" },
@@ -41,7 +42,7 @@ const CATEGORIES = [
 const TECHNICAL_SAFETY_CEILING = 100000;
 
 export function WritingEditor({
-  initialCategory = "unspoken",
+  initialCategory = "querencia",
   isStandalonePage = false,
   className = "",
   onSuccess,
@@ -74,6 +75,7 @@ export function WritingEditor({
   useEffect(() => {
     const frame = requestAnimationFrame(() => {
       try {
+        migrateStorage(localStorage);
         const enabled = draftsEnabled(localStorage);
         setSaveDrafts(enabled);
         if (!enabled) return;

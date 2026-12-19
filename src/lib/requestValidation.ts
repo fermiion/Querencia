@@ -1,5 +1,5 @@
 export const THOUGHT_CATEGORIES = [
-  "unspoken", "loneliness", "relationships", "life", "personal-growth", "things-left-unsaid", "hope",
+  "querencia", "loneliness", "relationships", "life", "personal-growth", "things-left-unsaid", "hope",
 ] as const;
 
 export function isThoughtCategory(value: unknown): value is typeof THOUGHT_CATEGORIES[number] {

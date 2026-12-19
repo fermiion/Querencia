@@ -8,7 +8,7 @@ An anonymous space to write reflections, share them publicly if desired, and res
 
 Install dependencies with `npm ci`, copy `.env.example` to `.env.local`, then run `npm run dev`. Open http://localhost:3000.
 
-The local JSON store is intended for development only. Production mode refuses local storage unless `UNSPOKEN_ALLOW_LOCAL_STORE=1` is explicitly set for local production testing. Do not enable this on a public or serverless deployment.
+The local JSON store is intended for development only. Production mode refuses local storage unless `QUERENCIA_ALLOW_LOCAL_STORE=1` is explicitly set for local production testing. Do not enable this on a public or serverless deployment.
 
 ## Deployment
 

@@ -1,5 +1,6 @@
 "use client";
 
+import { migrateStorage } from "@/lib/legacyStorage";
 import React, { createContext, useContext, useEffect, useState } from "react";
 
 type Theme = "dark" | "light";
@@ -19,7 +20,8 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     const frame = requestAnimationFrame(() => {
     try {
-      const storedTheme = localStorage.getItem("unspoken_theme") as Theme | null;
+      migrateStorage(localStorage);
+      const storedTheme = localStorage.getItem("querencia_theme") as Theme | null;
       if (storedTheme === "light" || storedTheme === "dark") {
         setThemeState(storedTheme);
         document.documentElement.setAttribute("data-theme", storedTheme);
@@ -45,7 +47,7 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
   const setTheme = (newTheme: Theme) => {
     setThemeState(newTheme);
     try {
-      localStorage.setItem("unspoken_theme", newTheme);
+      localStorage.setItem("querencia_theme", newTheme);
     } catch {
       // Ignore storage errors
     }

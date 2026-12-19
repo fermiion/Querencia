@@ -5,6 +5,7 @@
 import { thoughtPreview, mayDiscussSensitiveTopics, mayExpressPersonalDistress } from "../src/lib/readingComfort";
 import { randomBytes } from "node:crypto";
 import { readJsonObject, InvalidRequest, isThoughtCategory } from "../src/lib/requestValidation";
+import { LEGACY_NAMESPACE, migrateStorage } from "../src/lib/legacyStorage";
 import { draftMatches, readDraft, writeDraft, draftsEnabled, setDraftPreference } from "../src/lib/writingDraft";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -257,8 +258,17 @@ async function runTests() {
   };
   const saveDraft = (content: string, category: string) => writeDraft(storage, { content, category });
   const loadDraft = () => readDraft(storage);
-  const clearDraft = () => saveDraft("", "unspoken");
+  const clearDraft = () => saveDraft("", "querencia");
   assert(loadDraft() === null, "No draft exists before typing");
+
+  storage.setItem(LEGACY_NAMESPACE + "_writing_draft_v1", JSON.stringify({ content: "Saved text", category: LEGACY_NAMESPACE }));
+  storage.setItem(LEGACY_NAMESPACE + "_theme", "light");
+  migrateStorage(storage);
+  assert(loadDraft()?.content === "Saved text" && loadDraft()?.category === "querencia", "Earlier drafts retain their text and move to the new category");
+  assert(storage.getItem("querencia_theme") === "light", "Theme survives migration");
+  clearDraft();
+  migrateStorage(storage);
+  assert(loadDraft() === null, "A migrated draft stays cleared");
 
   // Test 8b: Meaningful draft is saved with formatting
   const draftContent = "First line of a heartfelt thought.\n\nSecond paragraph with space.";
@@ -327,11 +337,11 @@ async function runTests() {
 }
 
 const originalDirectory = process.cwd();
-const testDirectory = mkdtempSync(join(tmpdir(), "unspoken-test-"));
+const testDirectory = mkdtempSync(join(tmpdir(), "querencia-test-"));
 delete process.env.NEXT_PUBLIC_SUPABASE_URL;
 delete process.env.SUPABASE_SERVICE_ROLE_KEY;
 delete process.env.RATE_LIMIT_SECRET;
-delete process.env.UNSPOKEN_ALLOW_LOCAL_STORE;
+delete process.env.QUERENCIA_ALLOW_LOCAL_STORE;
 process.chdir(testDirectory);
 
 runTests()

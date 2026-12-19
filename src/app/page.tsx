@@ -319,7 +319,7 @@ export default function HomePage() {
                   </p>
 
                   <p>
-                    You spend so much time making sure everyone else has a soft place to land. You notice the shifts in other people&apos;s voices, the hesitation in their eyes, the unspoken sorrows they try so hard to hide. You give your grace away freely, yet you rarely save any for yourself.
+                    You spend so much time making sure everyone else has a soft place to land. You notice the shifts in other people&apos;s voices, the hesitation in their eyes, the quiet sorrows they try so hard to hide. You give your grace away freely, yet you rarely save any for yourself.
                   </p>
 
                   <p>

@@ -2,7 +2,7 @@ import { cookies } from "next/headers";
 import { createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 
 export const ADMIN_SESSION_SECONDS = 60 * 60 * 8;
-export const COOKIE_NAME = "unspoken_admin_token";
+export const COOKIE_NAME = "querencia_admin_token";
 
 function getAdminSecret(): string | undefined {
   const secret = process.env.ADMIN_SECRET_KEY;
@@ -11,7 +11,7 @@ function getAdminSecret(): string | undefined {
 }
 
 function signature(payload: string, secret: string): Buffer {
-  return createHmac("sha256", secret).update(`unspoken:admin-session:${payload}`).digest();
+  return createHmac("sha256", secret).update(`querencia:admin-session:${payload}`).digest();
 }
 
 export function generateAdminToken(): string {
