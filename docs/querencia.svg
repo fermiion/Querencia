@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="300" viewBox="0 0 1200 300" fill="none">
+  <title>Querencia — A place for everything left unsaid.</title>
+  <defs>
+    <radialGradient id="paper">
+      <stop stop-color="#322620"/>
+      <stop offset="1" stop-color="#191716"/>
+    </radialGradient>
+    <clipPath id="frame"><rect width="1200" height="300" rx="24"/></clipPath>
+  </defs>
+  <g clip-path="url(#frame)">
+    <rect width="1200" height="300" fill="url(#paper)"/>
+    <g stroke-width="1.5">
+      <path d="M-20 52 C110 54 168 320 408 330" stroke="#bd8464" opacity="0.45"/>
+      <path d="M790 -20 C1020 -15 1050 245 1220 254" stroke="#a1ab95" opacity="0.40"/>
+      <path d="M-20 76 C110 67 168 333 408 361" stroke="#bd8464" opacity="0.40"/>
+      <path d="M790 -52 C1020 -33 1050 235 1220 230" stroke="#a1ab95" opacity="0.35"/>
+      <path d="M-20 100 C110 80 168 346 408 392" stroke="#bd8464" opacity="0.35"/>
+      <path d="M790 -84 C1020 -51 1050 225 1220 206" stroke="#a1ab95" opacity="0.30"/>
+      <path d="M-20 124 C110 93 168 359 408 423" stroke="#bd8464" opacity="0.30"/>
+      <path d="M790 -116 C1020 -69 1050 215 1220 182" stroke="#a1ab95" opacity="0.25"/>
+      <path d="M-20 148 C110 106 168 372 408 454" stroke="#bd8464" opacity="0.25"/>
+      <path d="M790 -148 C1020 -87 1050 205 1220 158" stroke="#a1ab95" opacity="0.20"/>
+      <path d="M-20 172 C110 119 168 385 408 485" stroke="#bd8464" opacity="0.20"/>
+      <path d="M790 -180 C1020 -105 1050 195 1220 134" stroke="#a1ab95" opacity="0.15"/>
+      <path d="M-20 196 C110 132 168 398 408 516" stroke="#bd8464" opacity="0.15"/>
+      <path d="M790 -212 C1020 -123 1050 185 1220 110" stroke="#a1ab95" opacity="0.10"/>
+    </g>
+    <g transform="translate(573 35) scale(1.5)">
+  <defs>
+    <radialGradient id="centerGlow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#B77D5F" stop-opacity="1" />
+      <stop offset="60%" stop-color="#B77D5F" stop-opacity="0.4" />
+      <stop offset="100%" stop-color="#B77D5F" stop-opacity="0" />
+    </radialGradient>
+  </defs>
+  <path d="M 18 4 A 14 14 0 1 1 5.5 22.5" stroke="#B77D5F" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M 18 9 A 9 9 0 0 1 26 21" stroke="#89917D" stroke-width="1.8" stroke-linecap="round" stroke-opacity="0.8"/>
+  <circle cx="18" cy="18" r="8" fill="url(#centerGlow)" opacity="0.3"/>
+  <circle cx="18" cy="18" r="3.2" fill="#B77D5F"/>
+    </g>
+    <g text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" fill="#f0dfce">
+      <text x="600" y="176" font-size="88">Querencia<tspan fill="#cd906e">.</tspan></text>
+      <text x="600" y="233" font-size="32" fill="#d6c2af" font-style="italic">A place for everything left unsaid.</text>
+    </g>
+  </g>
+</svg>
