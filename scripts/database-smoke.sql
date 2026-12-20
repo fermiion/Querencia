@@ -3,6 +3,7 @@ CREATE ROLE anon;
 CREATE ROLE authenticated;
 CREATE ROLE service_role BYPASSRLS;
 CREATE SCHEMA auth;
+CREATE TABLE auth.users (id uuid PRIMARY KEY);
 CREATE FUNCTION auth.jwt() RETURNS jsonb LANGUAGE sql AS $$ SELECT '{}'::jsonb $$;
 \ir ../supabase/schema.sql
 BEGIN;
@@ -28,4 +29,24 @@ BEGIN
   IF public.consume_request_budget('test',1,60) <= 0 THEN RAISE EXCEPTION 'Budget not enforced'; END IF;
 END;
 $$;
+RESET ROLE;
+DO $$
+DECLARE
+  person uuid := gen_random_uuid();
+  post uuid;
+BEGIN
+  IF has_table_privilege('anon','public.account_drafts','SELECT')
+    OR has_table_privilege('authenticated','public.account_bookmarks','SELECT')
+  THEN RAISE EXCEPTION 'Account data exposed'; END IF;
+  INSERT INTO auth.users VALUES (person);
+  INSERT INTO public.thoughts(content,content_hash,deletion_token_hash,status,owner_id)
+    VALUES ('Owned reflection','owned','private','published',person) RETURNING id INTO post;
+  INSERT INTO public.account_drafts(owner_id,content) VALUES(person,'private');
+  INSERT INTO public.account_bookmarks(owner_id,thought_id) VALUES(person,post);
+  DELETE FROM auth.users WHERE id=person;
+  IF EXISTS(SELECT FROM public.thoughts WHERE id=post)
+    OR EXISTS(SELECT FROM public.account_drafts WHERE owner_id=person)
+    OR EXISTS(SELECT FROM public.account_bookmarks WHERE owner_id=person)
+  THEN RAISE EXCEPTION 'Account cleanup failed'; END IF;
+END $$;
 ROLLBACK;

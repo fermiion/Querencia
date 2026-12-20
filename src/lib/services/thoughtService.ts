@@ -151,6 +151,7 @@ export class ThoughtService {
    * Submits a new anonymous thought
    */
   static async createThought(params: {
+    ownerId?: string;
     content: string;
     category?: string;
     status?: "published" | "held";
@@ -167,6 +168,7 @@ export class ThoughtService {
       const { data, error } = await supabaseServer
         .from("thoughts")
         .insert({
+          ...(params.ownerId ? {owner_id: params.ownerId} : {}),
           content: params.content,
           content_hash: contentHash,
           category,

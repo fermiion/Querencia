@@ -315,6 +315,14 @@ async function runTests() {
   const post = (path: string, body: object) => new NextRequest(url + path, {
     method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
   });
+  const accountRoute = await import("../src/app/api/account/route");
+  for (const action of ["posts","deletePost","saveDraft","bookmark","deleteAccount"]) {
+    const response = await accountRoute.POST(post("",{action,confirm:"DELETE",owner_id:"forged"}));
+    assert(response.status === 401,"Reject unauthorized "+action);
+  }
+  const invalidSession = post("",{content:"Must not silently become public as guest"});
+  invalidSession.headers.set("Authorization","Bearer invalid");
+  assert((await feed.POST(invalidSession)).status === 401,"Reject invalid sessions without guest fallback");
   const published = await feed.POST(post("", { content: "I saw the first snow today.", category: "hope" }));
   const receipt = await published.json();
   assert(published.status === 201 && receipt.status === "published", "API publishes a reflection");

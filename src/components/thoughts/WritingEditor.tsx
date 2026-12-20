@@ -1,6 +1,8 @@
 "use client";
 
 import { migrateStorage } from "@/lib/legacyStorage";
+import { account, useAccount } from "@/context/Account";
+import { remember } from "@/lib/guestKeys";
 import React, { useState, useRef, useEffect } from "react";
 import Link from "next/link";
 import { type WritingDraft, draftMatches, DRAFT_STORAGE_KEY, readDraft, writeDraft, draftsEnabled, setDraftPreference, DRAFT_PREFERENCE_KEY } from "@/lib/writingDraft";
@@ -24,6 +26,7 @@ import {
 interface WritingEditorProps {
   isStandalonePage?: boolean;
   className?: string;
+  initialText?: string;
   onSuccess?: () => void;
 }
 
@@ -32,24 +35,45 @@ const DEFAULT_CATEGORY = "querencia";
 // Generous technical safety ceiling (100,000 characters) - not displayed to users
 const TECHNICAL_SAFETY_CEILING = 100000;
 
-export function WritingEditor({
+export function WritingEditor(props: WritingEditorProps) {
+  const session = useAccount();
+  if (session === undefined) return <p>Opening your editor…</p>;
+  return <Editor key={session?.user.id ?? "guest"} {...props}/>;
+}
+function Editor({
+  initialText = "",
   isStandalonePage = false,
   className = "",
   onSuccess,
 }: WritingEditorProps) {
-  const [content, setContent] = useState("");
+  const session = useAccount();
+  const signedIn = Boolean(session);
+  const [saved,setSaved] = useState("");
+  const [saving,setSaving] = useState(false);
+  async function saveCopy() {
+    if (!session || saving) return;
+    setSaving(true);
+    try {
+      await account(session,"saveDraft",{content});
+      setSaved(content);
+      setError(null);
+    } catch { setError("Could not save this draft. Your writing is still here."); }
+    finally { setSaving(false); }
+  }
+  const [content, setContent] = useState(initialText);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   // Draft management state
-  const [isInitialized, setIsInitialized] = useState(false);
-  const [saveDrafts, setSaveDrafts] = useState(true);
+  const [isInitialized, setIsInitialized] = useState(signedIn);
+  const [saveDrafts, setSaveDrafts] = useState(!signedIn);
   const [saveStatus, setSaveStatus] = useState<"idle" | "unavailable" | "saved">("idle");
   const [clearModalOpen, setClearModalOpen] = useState(false);
   const [clearedMessage, setClearedMessage] = useState<string | null>(null);
 
   // Success state
   const [successModalOpen, setSuccessModalOpen] = useState(false);
+  const [remembered,setRemembered] = useState(false);
   const [deletionToken, setDeletionToken] = useState("");
   const [isHeld, setIsHeld] = useState(false);
 
@@ -62,6 +86,7 @@ export function WritingEditor({
 
   // Read the previous draft after hydration, before enabling edits.
   useEffect(() => {
+    if (signedIn) return;
     const frame = requestAnimationFrame(() => {
       try {
         migrateStorage(localStorage);
@@ -88,7 +113,7 @@ export function WritingEditor({
     };
     window.addEventListener("storage", onStorage);
     return () => { cancelAnimationFrame(frame); window.removeEventListener("storage", onStorage); };
-  }, []);
+  }, [signedIn]);
 
   function persistDraft(nextContent: string) {
     if (!saveDrafts) return true;
@@ -158,7 +183,7 @@ export function WritingEditor({
     try {
       const res = await fetch("/api/thoughts", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { ...(session ? {Authorization:"Bearer "+session.access_token} : {}), "Content-Type": "application/json" },
         body: JSON.stringify({
           content: content.trim(),
         }),
@@ -176,7 +201,8 @@ export function WritingEditor({
       setContent("");
       setClearedMessage(null);
 
-      setDeletionToken(data.deletionToken);
+      setRemembered(Boolean(data.deletionToken && remember(data.deletionToken)));
+      setDeletionToken(data.deletionToken ?? "");
       setIsHeld(data.status === "held");
       setCrisisMessage(data.crisisDetected ? data.crisisMessage : null);
       setSuccessModalOpen(true);
@@ -297,10 +323,12 @@ export function WritingEditor({
           />
 
           {/* Quiet footer notes - No visible restrictive character counter */}
-          <label className="flex items-center gap-2 text-xs text-text-secondary px-1">
+          {session ? <button type="button" className="text-sm text-terracotta disabled:opacity-60" onClick={saveCopy} disabled={saving || submitting || !content.trim()}>
+            {saving ? "Saving…" : saved && saved===content ? "Copy saved · Save again" : "Save a private copy to My thoughts"}
+          </button> : <label className="flex items-center gap-2 text-xs text-text-secondary px-1">
             <input type="checkbox" checked={saveDrafts} disabled={!isInitialized || submitting} onChange={(event) => changeDraftPreference(event.target.checked)} className="accent-terracotta" />
             Save drafts on this device
-          </label>
+          </label>}
           <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-text-muted px-1">
             <Link
               href="/guidelines"
@@ -311,7 +339,7 @@ export function WritingEditor({
             </Link>
 
             <span id="draft-note" className="text-xs text-text-muted">
-              {saveStatus === "unavailable" ? "Draft storage is unavailable. Copy your writing before leaving." : saveDrafts ? "Drafts are saved in this browser and may be visible to anyone using it." : "Saving is off for this editor. Copy your writing before leaving."}
+              {session ? "Posts link privately to your account. Drafts only save when you choose. Saved copies stay until deleted." : saveStatus === "unavailable" ? "Draft storage is unavailable. Copy your writing before leaving." : saveDrafts ? "Drafts are saved in this browser and may be visible to anyone using it." : "Saving is off for this editor. Copy your writing before leaving."}
             </span>
           </div>
         </div>
@@ -365,6 +393,7 @@ export function WritingEditor({
       {/* Success Modal */}
       {successModalOpen && <SuccessModal
         isOpen={successModalOpen}
+        remembered={remembered}
         deletionToken={deletionToken}
         isHeld={isHeld}
         onClose={closeSuccess}

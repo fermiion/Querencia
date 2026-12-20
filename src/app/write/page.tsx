@@ -40,7 +40,7 @@ export default function WritePage() {
               <span>Zero Registration</span>
             </div>
             <p className="text-text-muted leading-relaxed">
-              We never ask for your email, phone, name, or social logins.
+              You can write as a guest without sharing your identity.
             </p>
           </div>
 
@@ -50,7 +50,7 @@ export default function WritePage() {
               <span>Deletion Key</span>
             </div>
             <p className="text-text-muted leading-relaxed">
-              You receive a secret cryptographic key to remove your thought anytime.
+              As a guest, you receive a private key to remove your thought anytime.
             </p>
           </div>
 

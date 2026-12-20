@@ -22,13 +22,19 @@ if (env.QUERENCIA_ALLOW_LOCAL_STORE === "1") problems.push("Disable the local st
 if (!env.TRUSTED_CLIENT_IP_HEADER) console.warn("Visitor rate limits are shared. Configure a proxy-overwritten single-IP header if available.");
 else if (!/^[a-z0-9-]+$/i.test(env.TRUSTED_CLIENT_IP_HEADER)) problems.push("Invalid proxy header name.");
 
+const accounts = Boolean(env.NEXT_PUBLIC_AUTH_PROVIDERS);
+if (accounts && (!env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY?.startsWith("sb_publishable_") ||
+    env.NEXT_PUBLIC_AUTH_PROVIDERS.split(",").some(name=>!["google","apple"].includes(name.trim())))) {
+  problems.push("Check the Supabase publishable key and configured account providers.");
+}
 if (!problems.length) {
   const db = createClient(url.origin, env.SUPABASE_SERVICE_ROLE_KEY, {
     auth: { persistSession: false, autoRefreshToken: false },
     global: { fetch: (input, init) => fetch(input, { ...init, redirect: "error", signal: AbortSignal.timeout(10000) }) },
   });
   for (const [table, columns] of Object.entries({
-    thoughts: "id,status,published_at,deletion_token_hash,content_hash,reactions_count",
+    thoughts: "id,status,published_at,deletion_token_hash,content_hash,reactions_count" + (accounts ? ",owner_id" : ""),
+    ...(accounts ? {account_drafts:"id,owner_id,content,created_at", account_bookmarks:"owner_id,thought_id,created_at"} : {}),
     reports: "id,thought_id,status", reactions: "id,reaction_type",
     moderation_events: "id,decision", request_rate_limits: "bucket_key,expires_at",
   })) {

@@ -9,6 +9,7 @@ import { Modal } from "@/components/common/Modal";
 interface SuccessModalProps {
   isOpen: boolean;
   deletionToken: string;
+  remembered?: boolean;
   isHeld?: boolean;
   onClose: () => void;
   onReset: () => void;
@@ -17,6 +18,7 @@ interface SuccessModalProps {
 export function SuccessModal({
   isOpen,
   deletionToken,
+  remembered,
   isHeld = false,
   onClose,
   onReset,
@@ -69,7 +71,7 @@ export function SuccessModal({
           </p>
         </div>
 
-        {/* Cryptographic Deletion Credential Card */}
+        {!deletionToken ? <Link href="/account" className="block text-terracotta underline">Manage this post in My thoughts</Link> : (
         <div className="rounded-xl border border-border-strong bg-bg-elevated p-4 sm:p-5 space-y-3">
           <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-terracotta">
             <KeyRound className="w-4 h-4" />
@@ -77,8 +79,8 @@ export function SuccessModal({
           </div>
 
           <p className="text-xs text-text-muted leading-relaxed">
-            Because you do not have an account, this random secret key is your{" "}
-            <strong>only proof of ownership</strong>. We do not store this key (only its one-way hash).
+            Because you posted as a guest, this random secret key is your{" "}
+            <strong>only proof of ownership</strong>. The server stores only its hash. {remembered ? "This tab remembers it for this session. Anyone using this tab can remove your post." : "This tab could not remember it."}
             Save it now if you ever want to delete your thought in the future. Use the{" "}<Link href="/remove" onClick={onClose} className="underline">remove your thought</Link>{" "}page, even if it is awaiting review.
           </p>
 
@@ -109,6 +111,7 @@ export function SuccessModal({
           </div>
         </div>
 
+        )}
         <div className="pt-2 flex flex-col sm:flex-row items-center justify-between gap-3">
           <button
             type="button"

@@ -1,6 +1,8 @@
 "use client";
 
 import React, { useState, useRef } from "react";
+import { enabled, useAccount } from "@/context/Account";
+import { UserRound } from "lucide-react";
 import Link from "next/link";
 import { openWritingArea } from "@/lib/writingNavigation";
 import { usePathname } from "next/navigation";
@@ -14,10 +16,12 @@ export function Navbar() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const mobileMenuButton = useRef<HTMLButtonElement>(null);
 
+  const session = useAccount();
   const navLinks = [
     { label: "Home", href: "/", icon: Home },
     { label: "Explore", href: "/explore", icon: Compass },
     { label: "About", href: "/about", icon: BookOpen },
+    ...(enabled ? [{label:session ? "My thoughts" : "Sign in",href:"/account",icon:UserRound}] : []),
     { label: "Safety & Support", href: "/safety", icon: Shield },
   ];
 
@@ -36,7 +40,7 @@ export function Navbar() {
 
         {/* Centre: Main Navigation Links */}
         <nav
-          className="hidden md:flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-bg-surface/60 border border-border-subtle shadow-xs"
+          className="hidden lg:flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-bg-surface/60 border border-border-subtle shadow-xs"
           aria-label="Main navigation"
         >
           {navLinks.map((link) => {
@@ -59,7 +63,7 @@ export function Navbar() {
         </nav>
 
         {/* Right: Theme Switcher & Write Button */}
-        <div className="hidden md:flex items-center gap-3">
+        <div className="hidden lg:flex items-center gap-3">
           {/* Theme Switcher Button */}
           <button
             type="button"
@@ -98,7 +102,7 @@ export function Navbar() {
         </div>
 
         {/* Mobile: Controls */}
-        <div className="flex md:hidden items-center gap-1 sm:gap-2">
+        <div className="flex lg:hidden items-center gap-1 sm:gap-2">
           <Link href="/pause" className="grid place-items-center min-h-11 min-w-11 rounded-lg text-text-secondary hover:text-text-primary" aria-label="Take a break" title="Take a break">
             <LogOut className="w-4 h-4" aria-hidden="true" />
           </Link>
@@ -131,7 +135,7 @@ export function Navbar() {
 
       {/* Mobile Drawer */}
       {mobileMenuOpen && (
-        <div id="mobile-navigation" className="md:hidden border-b border-border-subtle bg-bg-surface/95 backdrop-blur-md px-4 py-4 space-y-3">
+        <div id="mobile-navigation" className="lg:hidden border-b border-border-subtle bg-bg-surface/95 backdrop-blur-md px-4 py-4 space-y-3">
           <nav aria-label="Mobile navigation" className="flex flex-col space-y-1">
             {navLinks.map((link) => {
               const active = isActive(link.href);

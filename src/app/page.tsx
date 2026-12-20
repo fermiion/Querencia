@@ -206,8 +206,8 @@ export default function HomePage() {
                   No Public Profile
                 </h3>
                 <p className="text-sm text-text-secondary leading-relaxed font-light flex-1">
-                  No accounts, no email, no public profile. Your words are public when published. Leave out identifying details.
-                  Only you receive a private cryptographic key if you ever wish to delete your post.
+                  No public profile. Sign-in is optional. Your words are public when published. Leave out identifying details.
+                  Guests receive a private deletion key.
                 </p>
               </div>
 

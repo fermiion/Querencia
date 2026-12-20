@@ -22,7 +22,7 @@ export default function AboutPage() {
     {
       title: "Privacy without mandatory registration",
       description:
-        "We believe privacy is an absolute human right, not a setting hidden behind account creation. We never ask for your email, phone number, or personal information.",
+        "We believe privacy is an absolute human right, not a setting hidden behind account creation. You can post as a guest without providing contact details.",
     },
     {
       title: "Empathy without expectations",

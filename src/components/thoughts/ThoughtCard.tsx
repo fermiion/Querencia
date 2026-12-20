@@ -1,5 +1,6 @@
 "use client";
 
+import { SaveBookmark } from "@/context/Account";
 import React, { useState, useId, useRef } from "react";
 import type { PublicThought, ReactionType } from "@/lib/services/thoughtService";
 import { ReportModal } from "./ReportModal";
@@ -220,7 +221,7 @@ export function ThoughtCard({
                     className="w-full flex items-center gap-2 px-3.5 py-2 text-text-secondary hover:text-red-400 hover:bg-bg-surface text-left transition-colors cursor-pointer"
                   >
                     <Trash2 className="w-3.5 h-3.5" />
-                    <span>I am the author (Delete)</span>
+                    <span>Delete with guest key</span>
                   </button>
                 </div>
               </>
@@ -247,6 +248,7 @@ export function ThoughtCard({
             ))}
           </div>
 
+          <SaveBookmark id={thought.id}/>
           {/* Accessible Expand/Collapse Button for lengthy stories */}
           {showContent && isLengthy && (
             <div className="pt-3">

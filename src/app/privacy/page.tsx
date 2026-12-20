@@ -31,10 +31,10 @@ export default function PrivacyPage() {
           <div className="rounded-2xl bg-bg-surface border border-border-subtle p-6 space-y-3">
             <EyeOff className="w-6 h-6 text-terracotta" />
             <h3 className="font-serif text-lg font-medium text-text-primary">
-              No Accounts or Profiles
+              Optional accounts, no public profiles
             </h3>
             <p className="text-xs text-text-secondary leading-relaxed">
-              Browsing and sharing require no account. Published thoughts are public, so avoid including names, contact details, or details that could identify you or others.
+              Browsing and sharing require no account. If you sign in, Supabase Auth processes your email and provider details. Your account ID links to your posts, bookmarks and saved draft copies in our database. Readers cannot see this link. Sign out on shared devices. Deleting your account removes linked posts, bookmarks and drafts from the active database. Guest posts remain separate. Published thoughts are public, so avoid including names, contact details, or details that could identify you or others.
             </p>
           </div>
 
@@ -44,8 +44,8 @@ export default function PrivacyPage() {
               Cryptographic Deletion
             </h3>
             <p className="text-xs text-text-secondary leading-relaxed">
-              When you submit a thought, your browser receives a random secret key. We only store its
-              cryptographic one-way hash (SHA-256). You alone hold the key to delete it.
+              When you submit as a guest, your browser receives a random secret key. We only store its
+              cryptographic one-way hash (SHA-256). This tab remembers guest keys in session storage when available. Anyone using the tab can access them. Forget them on the removal page. Signed-in sessions persist in browser storage until you sign out or the session expires.
             </p>
           </div>
 
@@ -69,7 +69,7 @@ export default function PrivacyPage() {
             </h2>
             <p>
               When you submit a thought, we store the text content of your thought, the timestamp of
-              submission, the broad category you chose, and the cryptographic hash of your deletion
+              submission, the default category, and the cryptographic hash of your deletion
               credential. We do not store cookies for tracking or user identification.
             </p>
           </div>
@@ -91,7 +91,7 @@ export default function PrivacyPage() {
               3. Drafts and Deletion
             </h2>
             <p>
-              By default, drafts are saved in this browser until you clear them or share them. Turn off “Save drafts on this device” in the editor to remove the saved draft and stop saving future drafts. Others with access to the same browser profile may be able to read them. After sharing, save your deletion key somewhere private. Use it to remove the thought from the active service. Copies made by readers or retained in backups may still exist.
+              For guests, drafts are saved in this browser until you clear them or share them. Turn off “Save drafts on this device” in the editor to remove the saved draft and stop saving future drafts. Others with access to the same browser profile may be able to read them. After sharing as a guest, save your deletion key somewhere private. Use it to remove the thought from the active service. Copies made by readers or retained in backups may still exist.
             </p>
           </div>
 

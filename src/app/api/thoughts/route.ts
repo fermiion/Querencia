@@ -1,3 +1,4 @@
+import { requireAccount } from "@/lib/accountAuth";
 import { consumeRequestBudget } from "@/lib/requestRateLimit";
 import { readJsonObject, InvalidRequest, isThoughtCategory } from "@/lib/requestValidation";
 import { NextRequest, NextResponse } from "next/server";
@@ -62,7 +63,9 @@ export async function POST(request: NextRequest) {
     // 4. Save Thought directly without any similarity blocking or confirmation modals
     // Different people expressing similar or identical feelings are fully welcomed.
     const initialStatus = safety.status === "held" ? "held" : "published";
+    const owner = request.headers.has("authorization") ? await requireAccount(request) : null;
     const result = await ThoughtService.createThought({
+      ownerId: owner?.id,
       content: trimmedContent,
       category: isThoughtCategory(category) ? category : "querencia",
       status: initialStatus,
@@ -72,7 +75,7 @@ export async function POST(request: NextRequest) {
       {
         success: true,
         thought: result.thought,
-        deletionToken: result.deletionToken,
+        deletionToken: owner ? undefined : result.deletionToken,
         status: initialStatus,
         crisisDetected: safety.crisisDetected,
         crisisMessage: safety.crisisMessage,
